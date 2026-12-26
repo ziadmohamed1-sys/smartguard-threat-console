@@ -1,0 +1,1101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SmartGuard Threat Console — interactive simulation</title>
+<meta name="description" content="An interactive simulation of SmartGuard: detection rules, Telegram alert, firewall block and human-approved recovery, run on synthetic traffic." />
+<style>
+
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: #050b16;
+  color: #dce8f7;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.sg-page { max-width: 1180px; margin: 0 auto; padding: 34px 20px 56px; display: flex; flex-direction: column; gap: 18px; }
+.sg-hero { display: flex; flex-direction: column; gap: 8px; max-width: 780px; }
+.sg-kicker { margin: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase; color: #3fe3f5; }
+.sg-hero h1 { margin: 0; font-size: clamp(26px, 4.6vw, 40px); line-height: 1.1; letter-spacing: -0.02em; font-weight: 600; }
+.sg-lede { margin: 0; font-size: 15px; line-height: 1.6; color: #a9bdd6; }
+.sg-note {
+  margin: 4px 0 0; font-size: 11.5px; line-height: 1.55; color: #7f97b5;
+  border-left: 2px solid rgba(255,180,84,0.5); padding-left: 10px;
+}
+.sg-about { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 6px; }
+.sg-about div { border-top: 1px solid #1b2d47; padding-top: 10px; }
+.sg-about h2 { margin: 0 0 5px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #8ea6c4; font-weight: 600; }
+.sg-about p { margin: 0; font-size: 12.5px; line-height: 1.6; color: #a9bdd6; }
+.sg-foot { margin: 6px 0 0; font-size: 11px; color: #617c9c; line-height: 1.6; }
+@media (max-width: 720px) {
+  .sg-page { padding: 22px 12px 40px; }
+  .sg-about { grid-template-columns: minmax(0, 1fr); }
+  .sg-lede { font-size: 14px; }
+}
+
+/* SmartGuard Threat Console — self-contained console styles (prefix: sgc-). */
+
+.sgc {
+  --sgc-bg: #050b16;
+  --sgc-panel: #0a1524;
+  --sgc-panel-2: #0d1c2f;
+  --sgc-line: #1b2d47;
+  --sgc-line-2: #24405f;
+  --sgc-ink: #dce8f7;
+  --sgc-ink-2: #8ea6c4;
+  --sgc-ink-3: #617c9c;
+  --sgc-cyan: #3fe3f5;
+  --sgc-amber: #ffb454;
+  --sgc-red: #ff4d6a;
+  --sgc-green: #37e0a0;
+  --sgc-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --sgc-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  box-sizing: border-box;
+  background:
+    radial-gradient(900px 420px at 12% -10%, rgba(63, 227, 245, 0.10), transparent 62%),
+    radial-gradient(700px 380px at 92% 108%, rgba(63, 227, 245, 0.06), transparent 60%),
+    var(--sgc-bg);
+  color: var(--sgc-ink);
+  font-family: var(--sgc-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  border-radius: 18px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+.sgc *, .sgc *::before, .sgc *::after { box-sizing: border-box; }
+.sgc h3 { margin: 0; white-space: nowrap; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--sgc-ink-2); }
+.sgc code { font-family: var(--sgc-mono); }
+
+/* top bar */
+.sgc-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sgc-brand { display: flex; align-items: center; gap: 9px; }
+.sgc-mark {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px;
+  background: linear-gradient(160deg, rgba(63,227,245,0.9), rgba(63,227,245,0.35));
+  color: #04121d; font-family: var(--sgc-mono); font-weight: 700; font-size: 11px; letter-spacing: -0.02em;
+}
+.sgc-brandtxt { display: flex; flex-direction: column; font-size: 10px; letter-spacing: 0.16em; color: var(--sgc-ink-2); line-height: 1.25; }
+.sgc-brandtxt b { font-size: 12.5px; letter-spacing: 0.1em; color: var(--sgc-ink); font-weight: 600; }
+.sgc-mode {
+  display: inline-flex; align-items: center; gap: 7px; margin-left: auto;
+  font-family: var(--sgc-mono); font-size: 9.5px; letter-spacing: 0.1em; color: var(--sgc-ink-2);
+  border: 1px solid var(--sgc-line); border-radius: 999px; padding: 5px 10px;
+}
+.sgc-livedot { width: 6px; height: 6px; border-radius: 50%; background: var(--sgc-cyan); box-shadow: 0 0 0 3px rgba(63,227,245,0.14); }
+.sgc-status { display: flex; align-items: center; gap: 8px; }
+.sgc-clock { font-family: var(--sgc-mono); font-size: 12px; color: var(--sgc-ink-2); letter-spacing: 0.06em; }
+.sgc-chip {
+  font-family: var(--sgc-mono); font-size: 9.5px; letter-spacing: 0.12em; padding: 4px 9px; border-radius: 4px;
+  border: 1px solid var(--sgc-line-2); color: var(--sgc-ink-2); white-space: nowrap;
+}
+.sgc-chip.is-idle { color: var(--sgc-ink-3); }
+.sgc-chip.is-danger { color: var(--sgc-red); border-color: rgba(255,77,106,0.5); background: rgba(255,77,106,0.10); }
+.sgc-chip.is-warn { color: var(--sgc-amber); border-color: rgba(255,180,84,0.5); background: rgba(255,180,84,0.10); }
+.sgc-chip.is-ok { color: var(--sgc-cyan); border-color: rgba(63,227,245,0.5); background: rgba(63,227,245,0.10); }
+
+/* metrics */
+.sgc-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.sgc-metric {
+  background: var(--sgc-panel); border: 1px solid var(--sgc-line); border-radius: 10px;
+  padding: 8px 10px; display: flex; flex-direction: column; gap: 1px; min-width: 0;
+}
+.sgc-mlabel { font-size: 9.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--sgc-ink-3); }
+.sgc-mval { font-family: var(--sgc-mono); font-size: 18px; font-weight: 600; color: var(--sgc-cyan); letter-spacing: -0.01em; }
+.sgc-mscope { font-family: var(--sgc-mono); font-size: 8.5px; letter-spacing: 0.1em; color: var(--sgc-ink-3); text-transform: uppercase; }
+
+/* panels */
+.sgc-main { display: grid; grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr); gap: 10px; align-items: start; }
+.sgc-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sgc-panel { background: var(--sgc-panel); border: 1px solid var(--sgc-line); border-radius: 12px; padding: 11px; min-width: 0; }
+.sgc-phead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+.sgc-hint { font-family: var(--sgc-mono); font-size: 9.5px; letter-spacing: 0.06em; color: var(--sgc-ink-3); text-align: right; }
+
+
+/* topology */
+.sgc-topobody { display: flex; flex-direction: column; gap: 6px; }
+.sgc-svg { width: 100%; height: auto; display: block; }
+.sgc-link { stroke: var(--sgc-line-2); stroke-width: 1; }
+.sgc-box { fill: #0e1e32; stroke: #26415f; stroke-width: 1; transition: fill 160ms ease, stroke 160ms ease; }
+.sgc-nlabel { fill: var(--sgc-ink); font-family: var(--sgc-mono); font-size: 9px; font-weight: 600; letter-spacing: 0.04em; text-anchor: middle; }
+.sgc-nsub { fill: var(--sgc-ink-3); font-family: var(--sgc-mono); font-size: 8px; text-anchor: middle; }
+.sgc-node.is-target .sgc-box { stroke: var(--sgc-amber); fill: #241a0d; }
+.sgc-node.is-attacker .sgc-box { stroke: var(--sgc-red); fill: #26101a; }
+.sgc-node.is-compromised .sgc-box { stroke: var(--sgc-red); fill: #2a1120; }
+.sgc-node.is-blocked .sgc-box { stroke: var(--sgc-cyan); }
+.sgc-dot { fill: var(--sgc-cyan); opacity: 0.95; }
+.sgc-dot.is-warn { fill: var(--sgc-amber); }
+.sgc-dot.is-deny { fill: var(--sgc-red); }
+.sgc-legend { display: flex; gap: 12px; font-family: var(--sgc-mono); font-size: 9px; color: var(--sgc-ink-3); letter-spacing: 0.05em; }
+.sgc-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.sgc-k { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+.sgc-k.is-ok { background: var(--sgc-cyan); }
+.sgc-k.is-warn { background: var(--sgc-amber); }
+.sgc-k.is-deny { background: var(--sgc-red); }
+
+/* scenarios */
+.sgc-scenarios { display: flex; flex-direction: column; gap: 6px; }
+.sgc-scn {
+  display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
+  background: var(--sgc-panel-2); border: 1px solid var(--sgc-line); border-radius: 9px;
+  padding: 8px 10px; color: var(--sgc-ink); font-family: inherit; font-size: 12px; cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+}
+.sgc-scn:hover, .sgc-scn:focus-visible { border-color: rgba(63,227,245,0.65); background: #102236; outline: none; }
+.sgc-scn:active { transform: translateY(1px); }
+.sgc-scnn { font-family: var(--sgc-mono); font-size: 10px; color: var(--sgc-cyan); border: 1px solid rgba(63,227,245,0.35); border-radius: 4px; padding: 2px 5px; margin-top: 1px; }
+.sgc-scnt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.sgc-scnt b { font-size: 12.5px; font-weight: 600; }
+.sgc-scnt i { font-style: normal; font-size: 11px; color: var(--sgc-ink-2); line-height: 1.35; }
+.sgc-runfoot { margin-top: 8px; display: flex; justify-content: flex-end; }
+
+/* buttons */
+.sgc-btn {
+  font-family: var(--sgc-mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 8px 12px; border-radius: 6px; cursor: pointer; border: 1px solid var(--sgc-line-2);
+  background: transparent; color: var(--sgc-ink-2); min-height: 34px;
+}
+.sgc-btn:hover { border-color: var(--sgc-cyan); color: var(--sgc-ink); }
+.sgc-btn.is-quiet { padding: 6px 10px; font-size: 9.5px; }
+.sgc-btn.is-ok { border-color: rgba(63,227,245,0.6); color: var(--sgc-cyan); background: rgba(63,227,245,0.08); }
+.sgc-btn.is-deny { border-color: rgba(255,77,106,0.5); color: var(--sgc-red); background: rgba(255,77,106,0.07); }
+
+/* alert */
+.sgc-tg { min-height: 96px; display: flex; flex-direction: column; }
+.sgc-empty {
+  display: flex; flex-direction: column; gap: 3px; justify-content: center; align-items: center; text-align: center;
+  color: var(--sgc-ink-3); font-size: 11.5px; padding: 16px 10px; border: 1px dashed var(--sgc-line); border-radius: 8px; flex: 1;
+}
+.sgc-empty b { color: var(--sgc-ink-2); font-size: 12px; font-weight: 600; }
+.sgc-empty.is-tight { padding: 10px; min-height: 0; }
+.sgc-tgmsg { background: var(--sgc-panel-2); border: 1px solid var(--sgc-line-2); border-left: 2px solid var(--sgc-cyan); border-radius: 4px 10px 10px 4px; padding: 9px 11px; }
+.sgc-tghead { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; }
+.sgc-tgavatar { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: rgba(63,227,245,0.16); color: var(--sgc-cyan); font-family: var(--sgc-mono); font-size: 8px; font-weight: 700; }
+.sgc-tgname { font-size: 11.5px; font-weight: 600; color: var(--sgc-cyan); }
+.sgc-tgtime { margin-left: auto; font-family: var(--sgc-mono); font-size: 9px; color: var(--sgc-ink-3); }
+.sgc-tgtitle { margin: 0 0 4px; font-size: 12.5px; font-weight: 600; color: var(--sgc-amber); }
+.sgc-tgbody { margin: 0 0 5px; font-size: 12px; color: var(--sgc-ink); }
+.sgc-tgmeta { margin: 0 0 5px; font-family: var(--sgc-mono); font-size: 9.5px; color: var(--sgc-ink-3); line-height: 1.5; }
+.sgc-tgact { margin: 0; font-family: var(--sgc-mono); font-size: 9.5px; color: var(--sgc-cyan); }
+
+/* response */
+.sgc-steps { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.sgc-step { display: flex; align-items: center; gap: 5px; font-family: var(--sgc-mono); font-size: 9px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--sgc-ink-3); }
+.sgc-stepdot { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--sgc-line-2); flex: none; }
+.sgc-step.is-active { color: var(--sgc-amber); }
+.sgc-step.is-active .sgc-stepdot { border-color: var(--sgc-amber); background: var(--sgc-amber); box-shadow: 0 0 0 3px rgba(255,180,84,0.15); }
+.sgc-step.is-done { color: var(--sgc-cyan); }
+.sgc-step.is-done .sgc-stepdot { border-color: var(--sgc-cyan); background: var(--sgc-cyan); }
+.sgc-fw { border: 1px solid var(--sgc-line); border-radius: 8px; padding: 7px 9px; background: #071120; }
+.sgc-fwhead { font-family: var(--sgc-mono); font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sgc-ink-3); margin-bottom: 5px; }
+.sgc-fwlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.sgc-fwrule { display: flex; gap: 8px; align-items: baseline; font-family: var(--sgc-mono); font-size: 9.5px; color: var(--sgc-cyan); }
+.sgc-fwrule code { white-space: pre-wrap; word-break: break-all; }
+.sgc-fwrule.is-removed code { color: var(--sgc-ink-3); text-decoration: line-through; }
+.sgc-fwtime { margin-left: auto; color: var(--sgc-ink-3); flex: none; }
+.sgc-fwempty { font-family: var(--sgc-mono); font-size: 9.5px; color: var(--sgc-ink-3); }
+.sgc-approval { margin-top: 9px; border: 1px solid rgba(255,180,84,0.4); background: rgba(255,180,84,0.07); border-radius: 8px; padding: 9px 10px; }
+.sgc-approval.is-hidden { display: none; }
+.sgc-apptitle { margin: 0 0 3px; font-family: var(--sgc-mono); font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sgc-amber); }
+.sgc-apptext { margin: 0 0 8px; font-size: 11.5px; color: var(--sgc-ink); }
+.sgc-appbtns { display: flex; gap: 7px; flex-wrap: wrap; }
+
+/* rules */
+.sgc-rulegrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sgc-rule { border: 1px solid var(--sgc-line); border-radius: 9px; padding: 8px 9px; background: var(--sgc-panel-2); min-width: 0; transition: border-color 160ms ease; }
+.sgc-rhead { display: flex; justify-content: space-between; gap: 6px; align-items: center; margin-bottom: 5px; }
+.sgc-rid { font-family: var(--sgc-mono); font-size: 8.5px; letter-spacing: 0.06em; color: var(--sgc-ink-3); }
+.sgc-rstate { font-family: var(--sgc-mono); font-size: 8px; letter-spacing: 0.1em; color: var(--sgc-ink-3); border: 1px solid var(--sgc-line); border-radius: 3px; padding: 1px 4px; }
+.sgc-rtitle { font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+.sgc-rcond { font-size: 10.5px; color: var(--sgc-ink-2); line-height: 1.4; min-height: 30px; }
+.sgc-rbar { height: 3px; background: #10203a; border-radius: 2px; overflow: hidden; margin: 6px 0 4px; }
+.sgc-rbar i { display: block; height: 100%; width: 0%; background: var(--sgc-cyan); transition: width 160ms linear; }
+.sgc-rval { font-family: var(--sgc-mono); font-size: 9.5px; color: var(--sgc-ink-2); }
+.sgc-rule.is-fired { border-color: rgba(255,77,106,0.55); background: rgba(255,77,106,0.07); }
+.sgc-rule.is-fired .sgc-rstate { color: var(--sgc-red); border-color: rgba(255,77,106,0.5); }
+.sgc-rule.is-fired .sgc-rbar i { background: var(--sgc-red); }
+.sgc-rule.is-fired .sgc-rval { color: var(--sgc-red); }
+
+/* log */
+.sgc-logbody { max-height: 172px; overflow-y: auto; font-family: var(--sgc-mono); font-size: 10.5px; display: flex; flex-direction: column; gap: 1px; scrollbar-width: thin; }
+.sgc-row { display: grid; grid-template-columns: 58px minmax(0, 1fr) 86px 48px; gap: 8px; padding: 2px 4px; border-radius: 3px; color: var(--sgc-ink-2); }
+.sgc-row:nth-child(odd) { background: rgba(255,255,255,0.018); }
+.sgc-t { color: var(--sgc-ink-3); }
+.sgc-flow { color: var(--sgc-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sgc-flow i { color: var(--sgc-ink-3); font-style: normal; }
+.sgc-proto { color: var(--sgc-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sgc-v { text-align: right; color: var(--sgc-ink-3); }
+.sgc-row.is-warn .sgc-v { color: var(--sgc-amber); }
+.sgc-row.is-deny .sgc-v { color: var(--sgc-red); }
+.sgc-row.is-deny .sgc-flow { color: var(--sgc-ink-3); }
+
+.sgc-foot { margin: 0; font-size: 10px; color: var(--sgc-ink-3); line-height: 1.5; }
+
+@media (max-width: 760px) {
+  .sgc { padding: 11px; gap: 10px; border-radius: 14px; }
+  .sgc-main { display: flex; flex-direction: column; gap: 10px; }
+  .sgc-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sgc-mlabel { min-height: 24px; }
+  .sgc-hint { max-width: 52%; }
+  .sgc-metric:last-child { grid-column: 1 / -1; }
+  .sgc-rulegrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sgc-mode { margin-left: 0; order: 3; }
+  .sgc-status { margin-left: auto; }
+  .sgc-row { grid-template-columns: 52px minmax(0, 1fr) 42px; }
+  .sgc-proto { display: none; }
+  .sgc-step { font-size: 8.5px; }
+}
+@media (max-width: 430px) {
+  .sgc-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "t v" "flow flow";
+    row-gap: 0;
+    padding: 3px 4px;
+    border-bottom: 1px solid rgba(27, 45, 71, 0.5);
+  }
+  .sgc-t { grid-area: t; }
+  .sgc-v { grid-area: v; }
+  .sgc-flow { grid-area: flow; white-space: normal; overflow: visible; }
+}
+@media (max-width: 420px) {
+  .sgc-brandtxt b { font-size: 11.5px; }
+  .sgc-nlabel { font-size: 9.5px; }
+  .sgc-mval { font-size: 16px; }
+  .sgc-rulegrid { grid-template-columns: minmax(0, 1fr); }
+  .sgc-rcond { min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sgc-dot { display: none; }
+}
+
+</style>
+</head>
+<body>
+<main class="sg-page">
+  <header class="sg-hero">
+    <p class="sg-kicker">Capstone project · SmartGuard</p>
+    <h1>SmartGuard Threat Console</h1>
+    <p class="sg-lede">Pick an attack and watch the response run: the detection rule that fires, the Telegram alert, the firewall block, and the recovery that waits for a human to approve it.</p>
+    <p class="sg-note">This is a simulation of the SmartGuard logic running on synthetic traffic. It is not a recording of a real network or a real attack, and no live system is touched. The drop from about 5 minutes to under 20 seconds is the project author's own estimate, not a measured benchmark.</p>
+  </header>
+  <div id="console"></div>
+  <section class="sg-about">
+    <div>
+      <h2>What runs here</h2>
+      <p>Four rules are evaluated against every synthetic packet: port sweep, SSH brute force, lateral movement and a service flood. The counters, timings and log lines are computed from the event stream, not scripted.</p>
+    </div>
+    <div>
+      <h2>What is simulated</h2>
+      <p>The traffic, the site's power readings and the clock. The rule logic, the iptables block and the Telegram message shape follow the project design: detect, alert, block, then let an admin approve recovery.</p>
+    </div>
+    <div>
+      <h2>Built from</h2>
+      <p>An ESP32 voltage and current monitor with an LCD, relay and dashboard, plus an n8n response layer on GNS3 using tshark and iptables. The detection-and-response part is what this console plays out.</p>
+    </div>
+  </section>
+  <p class="sg-foot">SmartGuard Threat Console · single-file build, no network calls, no backend. Open it from anywhere.</p>
+</main>
+<script type="module">
+/* SmartGuard Threat Console — simulation core.
+   Framework-agnostic: mountConsole(root) builds the whole console inside root.
+   Everything runs on synthetic traffic generated in the browser. No network calls. */
+
+export const NODES = {
+  internet: { cx: 210, cy: 44, w: 116, label: 'INTERNET', sub: 'edge uplink', kind: 'cloud' },
+  router:   { cx: 210, cy: 116, w: 116, label: 'EDGE ROUTER', sub: '192.168.10.1', kind: 'net' },
+  sw:       { cx: 210, cy: 178, w: 116, label: 'SWITCH SW1', sub: '10.0.10.0/24', kind: 'net' },
+  server:   { cx: 62,  cy: 276, w: 92,  label: 'SERVER', sub: '10.0.10.10', kind: 'host' },
+  admin:    { cx: 162, cy: 276, w: 92,  label: 'ADMIN PC', sub: '10.0.10.24', kind: 'host' },
+  esp32:    { cx: 262, cy: 276, w: 92,  label: 'ESP32 · POWER', sub: '10.0.10.50', kind: 'iot' },
+  sg:       { cx: 362, cy: 276, w: 92,  label: 'n8n · SMARTGUARD', sub: '10.0.10.5', kind: 'core' }
+};
+
+const GEO = {
+  desktop: {
+    viewBox: '0 0 420 330',
+    nodes: {
+      internet: { cx: 210, cy: 44, w: 116 },
+      router: { cx: 210, cy: 116, w: 116 },
+      sw: { cx: 210, cy: 178, w: 116 },
+      server: { cx: 62, cy: 276, w: 92 },
+      admin: { cx: 162, cy: 276, w: 92 },
+      esp32: { cx: 262, cy: 276, w: 92 },
+      sg: { cx: 362, cy: 276, w: 92 }
+    }
+  },
+  mobile: {
+    viewBox: '0 0 280 414',
+    nodes: {
+      internet: { cx: 140, cy: 42, w: 136 },
+      router: { cx: 140, cy: 114, w: 136 },
+      sw: { cx: 140, cy: 186, w: 136 },
+      server: { cx: 72, cy: 292, w: 124 },
+      admin: { cx: 208, cy: 292, w: 124 },
+      esp32: { cx: 72, cy: 372, w: 124 },
+      sg: { cx: 208, cy: 372, w: 124 }
+    }
+  }
+};
+
+const IP = { server: '10.0.10.10', admin: '10.0.10.24', esp32: '10.0.10.50', sg: '10.0.10.5' };
+const HOSTNAME = { server: 'SRV-01', admin: 'WS-ADMIN', esp32: 'ESP32-PWR', sg: 'SG-CORE' };
+
+/* Route between two nodes: everything hangs off the switch, the switch off the router. */
+const PARENT = { internet: null, router: 'internet', sw: 'router', server: 'sw', admin: 'sw', esp32: 'sw', sg: 'sw' };
+function pathUp(id) {
+  const out = [];
+  let c = id;
+  while (c) { out.push(c); c = PARENT[c]; }
+  return out;
+}
+function route(a, b) {
+  const pa = pathUp(a);
+  const pb = pathUp(b);
+  const setB = new Set(pb);
+  let lca = a;
+  for (const n of pa) { if (setB.has(n)) { lca = n; break; } }
+  const pts = [];
+  for (const n of pa) { pts.push(n); if (n === lca) break; }
+  const down = pb.slice(0, pb.indexOf(lca)).reverse();
+  return pts.concat(down);
+}
+
+/* ---- detection rules: each is evaluated on the real event stream ---- */
+const RULES = [
+  {
+    id: 'PORT-SCAN-01',
+    title: 'Port sweep',
+    cond: '8+ distinct destination ports from one source within 10\u00a0s',
+    window: 10000,
+    check(ev, buf) {
+      if (!isInternal(ev.dst)) return null;
+      const ports = new Set();
+      let first = ev.t;
+      for (const e of buf) {
+        if (e.src === ev.src && e.dst === ev.dst && ev.t - e.t <= 10000) { ports.add(e.dport); if (e.t < first) first = e.t; }
+      }
+      if (ports.size < 8) return { value: ports.size + ' ports', pct: ports.size / 8 };
+      return { fire: true, value: ports.size + ' ports / ' + fmtSec(ev.t - first), detail: ports.size + ' distinct ports on ' + HOSTNAME[ev.dst] + ' in ' + fmtSec(ev.t - first) };
+    }
+  },
+  {
+    id: 'BRUTE-SSH-01',
+    title: 'SSH brute force',
+    cond: '5+ failed SSH logins from one source within 30\u00a0s',
+    window: 30000,
+    check(ev, buf) {
+      if (ev.kind !== 'auth-fail') return null;
+      let n = 0;
+      for (const e of buf) if (e.kind === 'auth-fail' && e.src === ev.src && ev.t - e.t <= 30000) n++;
+      if (n < 5) return { value: n + ' fails', pct: n / 5 };
+      return { fire: true, value: n + ' fails / 30 s', detail: n + ' failed SSH logins from ' + ev.src + ' in ' + fmtSec(ev.t - (buf.find((e) => e.kind === 'auth-fail' && e.src === ev.src) || ev).t) };
+    }
+  },
+  {
+    id: 'LATERAL-01',
+    title: 'Lateral movement',
+    cond: 'An internal host opens SMB/RDP to 2+ internal hosts within 20\u00a0s',
+    window: 20000,
+    check(ev, buf) {
+      if (!isInternal(ev.src) || !isInternal(ev.dst) || (ev.dport !== 445 && ev.dport !== 3389)) return null;
+      const hosts = new Set(); let n = 0; let first = ev.t;
+      for (const e of buf) {
+        if (!isInternal(e.src) || !isInternal(e.dst) || (e.dport !== 445 && e.dport !== 3389)) continue;
+        if (ev.t - e.t > 20000) continue;
+        hosts.add(e.dst); n++; if (e.t < first) first = e.t;
+      }
+      if (hosts.size < 2) return { value: hosts.size + ' hosts', pct: hosts.size / 2 };
+      return { fire: true, value: hosts.size + ' hosts / ' + n + ' conns', detail: HOSTNAME[ev.src] + ' opened SMB/RDP to ' + hosts.size + ' internal hosts in ' + fmtSec(ev.t - first) };
+    }
+  },
+  {
+    id: 'FLOOD-01',
+    title: 'Service flood',
+    cond: '60+ packets to one service within 5\u00a0s',
+    window: 5000,
+    check(ev, buf) {
+      let n = 0; let first = ev.t;
+      for (const e of buf) if (e.dst === ev.dst && e.dport === ev.dport && ev.t - e.t <= 5000) { n++; if (e.t < first) first = e.t; }
+      if (n < 60) return { value: n + ' pkt / 5 s', pct: n / 60 };
+      return { fire: true, value: n + ' pkt / 5 s', detail: n + ' packets to ' + HOSTNAME[ev.dst] + ':' + ev.dport + ' in ' + fmtSec(ev.t - first) };
+    }
+  }
+];
+
+function isInternal(id) { return id === 'server' || id === 'admin' || id === 'esp32' || id === 'sg'; }
+function fmtSec(ms) { return (ms / 1000).toFixed(1) + ' s'; }
+function clock(ms) {
+  const t = Math.max(0, ms) / 1000;
+  const m = Math.floor(t / 60), s = t - m * 60;
+  return String(m).padStart(2, '0') + ':' + s.toFixed(1).padStart(4, '0');
+}
+
+/* ---- scenarios: synthetic event timelines (simulation milliseconds) ---- */
+function scanEvents() {
+  const ports = [21, 22, 23, 25, 80, 110, 139, 143, 445, 3306, 3389, 5900, 8080, 8443, 9200, 27017];
+  const out = [];
+  ports.forEach((p, i) => out.push({ t: 400 + i * 320, src: 'internet', dst: 'server', sip: '203.0.113.42', sport: 40000 + i * 7, dport: p, proto: 'TCP', kind: 'syn' }));
+  for (let i = 0; i < 6; i++) out.push({ t: 6200 + i * 500, src: 'internet', dst: 'server', sip: '203.0.113.42', sport: 41000 + i, dport: [22, 80, 443][i % 3], proto: 'TCP', kind: 'syn' });
+  return out;
+}
+function bruteEvents() {
+  const out = [];
+  for (let i = 0; i < 14; i++) out.push({ t: 500 + i * 620, src: 'internet', dst: 'server', sip: '198.51.100.77', sport: 50000 + i * 11, dport: 22, proto: 'TCP', kind: 'auth-fail', user: ['root', 'admin', 'pi', 'ubuntu', 'oracle'][i % 5] });
+  out.push({ t: 9600, src: 'internet', dst: 'server', sip: '198.51.100.77', sport: 51000, dport: 22, proto: 'TCP', kind: 'auth-ok' });
+  return out;
+}
+function lateralEvents() {
+  const out = [];
+  const legs = [['server', 445], ['server', 3389], ['sg', 445], ['sg', 3389], ['esp32', 445], ['esp32', 3389]];
+  legs.forEach((l, i) => out.push({ t: 600 + i * 900, src: 'admin', dst: l[0], sip: IP.admin, sport: 49000 + i * 3, dport: l[1], proto: 'TCP', kind: l[1] === 445 ? 'smb' : 'rdp' }));
+  out.push({ t: 6600, src: 'admin', dst: 'internet', sip: IP.admin, sport: 51234, dport: 443, proto: 'TCP', kind: 'exfil' });
+  return out;
+}
+function floodEvents() {
+  const out = [];
+  for (let i = 0; i < 96; i++) out.push({ t: 400 + i * 70, src: 'internet', dst: 'server', sip: '192.0.2.201', sport: 1024 + ((i * 977) % 60000), dport: 443, proto: 'TCP', kind: 'syn', flags: 'SYN' });
+  return out;
+}
+
+const SCENARIOS = [
+  { id: 'scan', n: 1, name: 'Port scan', rule: 'PORT-SCAN-01', blurb: 'One source sweeps 16 ports on the server to map what is open.', src: '203.0.113.42', gen: scanEvents },
+  { id: 'brute', n: 2, name: 'SSH brute force', rule: 'BRUTE-SSH-01', blurb: 'Repeated failed logins against SSH on the server.', src: '198.51.100.77', gen: bruteEvents },
+  { id: 'lateral', n: 3, name: 'Lateral movement', rule: 'LATERAL-01', blurb: 'A compromised admin PC opens SMB and RDP to other internal hosts.', src: IP.admin, gen: lateralEvents },
+  { id: 'flood', n: 4, name: 'Service flood', rule: 'FLOOD-01', blurb: 'A SYN flood against the server\u2019s HTTPS port.', src: '192.0.2.201', gen: floodEvents }
+];
+
+/* ============================ console build ============================ */
+
+export function mountConsole(root, options) {
+  const opts = options || {};
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+
+  /* ---------- topology svg ---------- */
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('viewBox', '0 0 420 330');
+  svg.setAttribute('class', 'sgc-svg');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', 'Office network: internet uplink to edge router, switch, then server, admin PC, ESP32 power monitor and the n8n SmartGuard host');
+
+  const edgeEls = [];
+  const gEdges = document.createElementNS(svgNS, 'g');
+  [['internet', 'router'], ['router', 'sw'], ['sw', 'server'], ['sw', 'admin'], ['sw', 'esp32'], ['sw', 'sg']].forEach(([a, b]) => {
+    const line = document.createElementNS(svgNS, 'line');
+    line.setAttribute('class', 'sgc-link');
+    gEdges.appendChild(line);
+    edgeEls.push({ el: line, a, b });
+  });
+  svg.appendChild(gEdges);
+
+  const gDots = document.createElementNS(svgNS, 'g');
+  svg.appendChild(gDots);
+
+  const POS = {};
+  const nodeEls = {};
+  Object.keys(NODES).forEach((id) => {
+    const N = NODES[id];
+    const g = document.createElementNS(svgNS, 'g');
+    g.setAttribute('class', 'sgc-node sgc-node-' + N.kind);
+    g.setAttribute('data-node', id);
+    const rect = document.createElementNS(svgNS, 'rect');
+    rect.setAttribute('rx', 6);
+    rect.setAttribute('class', 'sgc-box');
+    g.appendChild(rect);
+    const label = document.createElementNS(svgNS, 'text');
+    label.setAttribute('class', 'sgc-nlabel');
+    label.textContent = N.label;
+    g.appendChild(label);
+    const sub = document.createElementNS(svgNS, 'text');
+    sub.setAttribute('class', 'sgc-nsub');
+    sub.textContent = N.sub;
+    g.appendChild(sub);
+    svg.appendChild(g);
+    nodeEls[id] = { g, rect, label, sub };
+  });
+
+  function layout(mode) {
+    const G = GEO[mode] || GEO.desktop;
+    svg.setAttribute('viewBox', G.viewBox);
+    Object.keys(G.nodes).forEach((id) => {
+      const p = G.nodes[id];
+      POS[id] = { cx: p.cx, cy: p.cy };
+      const n = nodeEls[id];
+      n.rect.setAttribute('x', p.cx - p.w / 2);
+      n.rect.setAttribute('y', p.cy - 22);
+      n.rect.setAttribute('width', p.w);
+      n.rect.setAttribute('height', 44);
+      n.label.setAttribute('x', p.cx);
+      n.label.setAttribute('y', p.cy - 1);
+      n.sub.setAttribute('x', p.cx);
+      n.sub.setAttribute('y', p.cy + 13);
+    });
+    edgeEls.forEach((e) => {
+      const A = POS[e.a], B = POS[e.b];
+      e.el.setAttribute('x1', A.cx); e.el.setAttribute('y1', A.cy);
+      e.el.setAttribute('x2', B.cx); e.el.setAttribute('y2', B.cy);
+    });
+  }
+  layout('desktop');
+
+  /* ---------- skeleton ---------- */
+  const wrap = el('div', 'sgc');
+  const top = el('div', 'sgc-top');
+  top.innerHTML =
+    '<div class="sgc-brand"><span class="sgc-mark">SG</span><span class="sgc-brandtxt">SMARTGUARD<b>THREAT CONSOLE</b></span></div>' +
+    '<div class="sgc-mode"><span class="sgc-livedot"></span>SIMULATION · SYNTHETIC TRAFFIC</div>' +
+    '<div class="sgc-status"><span class="sgc-clock" data-ref="clock">00:00.0</span><span class="sgc-chip is-idle" data-ref="state">IDLE</span></div>';
+  wrap.appendChild(top);
+
+  const METRICS = [
+    ['detect', 'Time to detect', '—', 'this run'],
+    ['respond', 'Time to respond', '—', 'this run'],
+    ['inspected', 'Packets inspected', '0', 'session'],
+    ['dropped', 'Dropped at firewall', '0', 'session'],
+    ['blocked', 'Blocked sources', '0', 'session']
+  ];
+  const metrics = el('div', 'sgc-metrics');
+  const metricVals = {};
+  METRICS.forEach(([id, label, val, scope]) => {
+    const t = el('div', 'sgc-metric');
+    t.appendChild(el('span', 'sgc-mlabel', label));
+    const v = el('span', 'sgc-mval', val);
+    v.setAttribute('data-ref', 'm-' + id);
+    t.appendChild(v);
+    t.appendChild(el('span', 'sgc-mscope', scope));
+    metrics.appendChild(t);
+    metricVals[id] = v;
+  });
+  wrap.appendChild(metrics);
+
+  const main = el('div', 'sgc-main');
+
+  /* topology panel */
+  const topo = el('section', 'sgc-panel sgc-area-topo');
+  const topoHead = el('div', 'sgc-phead');
+  topoHead.innerHTML = '<h3>Site network</h3><span class="sgc-hint" data-ref="topohint">idle</span>';
+  topo.appendChild(topoHead);
+  const topoBody = el('div', 'sgc-topobody');
+  topoBody.appendChild(svg);
+  const legend = el('div', 'sgc-legend');
+  legend.innerHTML = '<span><i class="sgc-k is-ok"></i>allowed</span><span><i class="sgc-k is-warn"></i>suspicious</span><span><i class="sgc-k is-deny"></i>blocked</span>';
+  topoBody.appendChild(legend);
+  topo.appendChild(topoBody);
+
+  /* run panel */
+  const run = el('section', 'sgc-panel sgc-area-run');
+  run.appendChild(el('div', 'sgc-phead')).innerHTML = '<h3>Run an attack</h3><span class="sgc-hint">pick one</span>';
+  const list = el('div', 'sgc-scenarios');
+  SCENARIOS.forEach((s) => {
+    const b = el('button', 'sgc-scn');
+    b.type = 'button';
+    b.setAttribute('data-scn', s.id);
+    b.innerHTML = '<span class="sgc-scnn">' + s.n + '</span><span class="sgc-scnt"><b>' + s.name + '</b><i>' + s.blurb + '</i></span>';
+    b.addEventListener('click', () => startScenario(s.id));
+    list.appendChild(b);
+  });
+  run.appendChild(list);
+  const runFoot = el('div', 'sgc-runfoot');
+  const resetBtn = el('button', 'sgc-btn is-quiet', 'Reset console');
+  resetBtn.type = 'button';
+  resetBtn.addEventListener('click', () => resetAll());
+  runFoot.appendChild(resetBtn);
+  run.appendChild(runFoot);
+
+  /* alert panel */
+  const alert = el('section', 'sgc-panel sgc-area-alert');
+  alert.appendChild(el('div', 'sgc-phead')).innerHTML = '<h3>Telegram alert</h3><span class="sgc-hint">n8n → admin</span>';
+  const tg = el('div', 'sgc-tg');
+  tg.innerHTML = '<div class="sgc-empty"><b>No alerts yet</b><span>The detector is armed. Start a scenario to see the message the admin would get.</span></div>';
+  alert.appendChild(tg);
+
+  /* response panel */
+  const resp = el('section', 'sgc-panel sgc-area-resp');
+  resp.appendChild(el('div', 'sgc-phead')).innerHTML = '<h3>Response</h3><span class="sgc-hint">n8n workflow</span>';
+  const steps = el('ol', 'sgc-steps');
+  ['Detect', 'Alert', 'Block', 'Recover'].forEach((s, i) => {
+    const li = el('li', 'sgc-step');
+    li.innerHTML = '<span class="sgc-stepdot"></span><span>' + s + '</span>';
+    li.setAttribute('data-step', String(i));
+    steps.appendChild(li);
+  });
+  resp.appendChild(steps);
+  const fw = el('div', 'sgc-fw');
+  const fwHead = el('div', 'sgc-fwhead', 'Firewall · iptables');
+  fw.appendChild(fwHead);
+  const fwList = el('ul', 'sgc-fwlist');
+  fwList.appendChild(el('li', 'sgc-fwempty', 'No rules written.'));
+  fw.appendChild(fwList);
+  resp.appendChild(fw);
+  const approval = el('div', 'sgc-approval is-hidden');
+  approval.innerHTML =
+    '<p class="sgc-apptitle">Recovery needs a human</p>' +
+    '<p class="sgc-apptext" data-ref="apptext"></p>' +
+    '<div class="sgc-appbtns"><button type="button" class="sgc-btn is-ok" data-ref="approve">Approve recovery</button>' +
+    '<button type="button" class="sgc-btn is-deny" data-ref="deny">Keep it blocked</button></div>';
+  resp.appendChild(approval);
+
+  const side = el('div', 'sgc-side');
+  side.appendChild(run);
+  side.appendChild(alert);
+  side.appendChild(resp);
+  main.appendChild(topo);
+  main.appendChild(side);
+  wrap.appendChild(main);
+
+  /* rules panel */
+  const rulesPanel = el('section', 'sgc-panel sgc-area-rules');
+  rulesPanel.appendChild(el('div', 'sgc-phead')).innerHTML = '<h3>Detection rules</h3><span class="sgc-hint">evaluated on every packet</span>';
+  const ruleGrid = el('div', 'sgc-rulegrid');
+  const ruleEls = {};
+  RULES.forEach((r) => {
+    const card = el('div', 'sgc-rule');
+    card.setAttribute('data-rule', r.id);
+    card.innerHTML =
+      '<div class="sgc-rhead"><span class="sgc-rid">' + r.id + '</span><span class="sgc-rstate">ARMED</span></div>' +
+      '<div class="sgc-rtitle">' + r.title + '</div>' +
+      '<div class="sgc-rcond">' + r.cond + '</div>' +
+      '<div class="sgc-rbar"><i></i></div>' +
+      '<div class="sgc-rval">0</div>';
+    ruleGrid.appendChild(card);
+    ruleEls[r.id] = {
+      card,
+      state: card.querySelector('.sgc-rstate'),
+      bar: card.querySelector('.sgc-rbar i'),
+      val: card.querySelector('.sgc-rval')
+    };
+  });
+  rulesPanel.appendChild(ruleGrid);
+  wrap.appendChild(rulesPanel);
+
+  /* log panel */
+  const logPanel = el('section', 'sgc-panel sgc-area-log');
+  logPanel.appendChild(el('div', 'sgc-phead')).innerHTML = '<h3>Packet log</h3><span class="sgc-hint" data-ref="logcount">0 events</span>';
+  const logBody = el('div', 'sgc-logbody');
+  logBody.innerHTML = '<div class="sgc-empty is-tight"><span>Nothing on the wire yet.</span></div>';
+  logPanel.appendChild(logBody);
+  wrap.appendChild(logPanel);
+
+  const foot = el('p', 'sgc-foot');
+  foot.textContent = 'Simulation of the SmartGuard logic on synthetic traffic. Not a recording of a real network or a real attack.';
+  wrap.appendChild(foot);
+
+  root.innerHTML = '';
+  root.appendChild(wrap);
+
+  const q = (r) => wrap.querySelector('[data-ref="' + r + '"]');
+  const refs = {
+    clock: q('clock'), state: q('state'), tg, steps, fwList, approval,
+    apptext: q('apptext'), approve: q('approve'), deny: q('deny'),
+    log: logBody, logcount: q('logcount'), topohint: q('topohint'), metricVals
+  };
+
+  /* ============================ state ============================ */
+  const S = {
+    now: 0,
+    running: false,
+    scenario: null,
+    events: [],
+    idx: 0,
+    buf: [],
+    actions: [],
+    dots: [],
+    session: { inspected: 0, dropped: 0, blocked: [], runs: 0 },
+    run: { detect: null, respond: null, ruleId: null, source: null, blockedAt: null, phase: 'idle' },
+    raf: 0,
+    last: 0,
+    logRows: 0
+  };
+
+  function setState(label, cls) {
+    refs.state.textContent = label;
+    refs.state.className = 'sgc-chip ' + (cls || '');
+  }
+
+  function renderMetrics() {
+    const r = S.run;
+    refs.metricVals.detect.textContent = r.detect == null ? '—' : (r.detect / 1000).toFixed(1) + ' s';
+    refs.metricVals.respond.textContent = r.respond == null ? '—' : (r.respond / 1000).toFixed(1) + ' s';
+    refs.metricVals.inspected.textContent = String(S.session.inspected);
+    refs.metricVals.dropped.textContent = String(S.session.dropped);
+    refs.metricVals.blocked.textContent = String(S.session.blocked.length);
+  }
+
+  function verdictOf(ev) {
+    if (ev.kind === 'auth-fail') return 'WATCH';
+    if (ev.kind === 'smb' || ev.kind === 'rdp' || ev.kind === 'exfil') return 'WATCH';
+    return 'ALLOW';
+  }
+
+  function addLog(ev, verdict) {
+    if (S.logRows === 0) refs.log.innerHTML = '';
+    const row = el('div', 'sgc-row' + (verdict === 'DROP' ? ' is-deny' : verdict === 'WATCH' ? ' is-warn' : ''));
+    const src = (ev.sip || IP[ev.src] || '?') + ':' + ev.sport;
+    const dst = (IP[ev.dst] || ev.dst) + ':' + ev.dport;
+    row.innerHTML =
+      '<span class="sgc-t">' + clock(ev.t) + '</span>' +
+      '<span class="sgc-flow">' + src + ' <i>→</i> ' + dst + '</span>' +
+      '<span class="sgc-proto">' + ev.proto + ' ' + (ev.kind === 'auth-fail' ? 'auth fail' : ev.kind === 'auth-ok' ? 'auth ok' : ev.kind === 'smb' ? 'SMB' : ev.kind === 'rdp' ? 'RDP' : ev.kind === 'exfil' ? 'TLS out' : ev.flags || ev.kind.toUpperCase()) + '</span>' +
+      '<span class="sgc-v">' + verdict + '</span>';
+    refs.log.appendChild(row);
+    S.logRows++;
+    while (S.logRows > 80) { refs.log.removeChild(refs.log.firstChild); S.logRows--; }
+    refs.log.scrollTop = refs.log.scrollHeight;
+    refs.logcount.textContent = S.logRows + (S.logRows === 80 ? '+ events' : ' events');
+  }
+
+  function nodeCenter(id) { const p = POS[id] || { cx: 0, cy: 0 }; return { x: p.cx, y: p.cy }; }
+
+  function spawnDot(ev, cls) {
+    const pts = route(ev.src, ev.dst).map(nodeCenter);
+    const c = document.createElementNS(svgNS, 'circle');
+    c.setAttribute('r', '2.6');
+    c.setAttribute('class', 'sgc-dot ' + (cls || ''));
+    gDots.appendChild(c);
+    S.dots.push({ el: c, pts, t0: S.now, dur: cls === 'is-deny' ? 380 : 620 });
+  }
+
+  function stepDots() {
+    for (let i = S.dots.length - 1; i >= 0; i--) {
+      const d = S.dots[i];
+      const p = Math.min(1, (S.now - d.t0) / d.dur);
+      const segs = d.pts.length - 1;
+      const f = p * segs;
+      const si = Math.min(segs - 1, Math.floor(f));
+      const lt = f - si;
+      const a = d.pts[si], b = d.pts[si + 1];
+      d.el.setAttribute('cx', (a.x + (b.x - a.x) * lt).toFixed(1));
+      d.el.setAttribute('cy', (a.y + (b.y - a.y) * lt).toFixed(1));
+      if (p >= 1) { d.el.remove(); S.dots.splice(i, 1); }
+    }
+  }
+
+  function setNode(id, cls, on) {
+    if (!nodeEls[id]) return;
+    nodeEls[id].g.classList.toggle(cls, !!on);
+  }
+
+  function setStep(idx, state) {
+    const li = refs.steps.querySelector('[data-step="' + idx + '"]');
+    if (!li) return;
+    li.classList.remove('is-done', 'is-active');
+    if (state) li.classList.add('is-' + state);
+  }
+
+  function addFirewall(ev, removing) {
+    if (refs.fwList.querySelector('.sgc-fwempty')) refs.fwList.innerHTML = '';
+    const li = el('li', 'sgc-fwrule');
+    li.innerHTML = '<code>' + (removing ? 'iptables -D FORWARD -s ' + ipOf(ev) + ' -j DROP' : 'iptables -I FORWARD -s ' + ipOf(ev) + ' -j DROP') + '</code><span class="sgc-fwtime">' + clock(S.now) + '</span>';
+    if (removing) li.classList.add('is-removed');
+    refs.fwList.appendChild(li);
+  }
+
+  function showAlert(ev, rule, detail) {
+    const src = ipOf(ev);
+    tg.innerHTML =
+      '<div class="sgc-tgmsg">' +
+        '<div class="sgc-tghead"><span class="sgc-tgavatar">SG</span><span class="sgc-tgname">SmartGuard bot</span><span class="sgc-tgtime">' + clock(ev.t) + '</span></div>' +
+        '<p class="sgc-tgtitle">⚠ ' + rule.title + ' from ' + src + '</p>' +
+        '<p class="sgc-tgbody">' + detail + '.</p>' +
+        '<p class="sgc-tgmeta">Rule ' + rule.id + ' · ' + rule.cond + '</p>' +
+        '<p class="sgc-tgact" data-ref="tgact">Blocking ' + src + ' at the firewall…</p>' +
+      '</div>';
+  }
+
+  function updateTgAct(text) {
+    const a = tg.querySelector('[data-ref="tgact"]');
+    if (a) a.textContent = text;
+  }
+
+  /* ---------- detection ---------- */
+  function evaluate(ev) {
+    let fired = null;
+    for (const r of RULES) {
+      const res = r.check(ev, S.buf);
+      const ui = ruleEls[r.id];
+      if (!res) continue;
+      if (ui) {
+        ui.val.textContent = res.value;
+        ui.bar.style.width = Math.min(100, Math.round((res.pct || 0) * 100)) + '%';
+        if (res.fire) {
+          ui.card.classList.add('is-fired');
+          ui.state.textContent = 'FIRED';
+        }
+      }
+      if (res.fire && !fired) fired = { rule: r, detail: res.detail };
+    }
+    return fired;
+  }
+
+  const ipOf = (ev) => ev.sip || IP[ev.src] || ev.src;
+
+  function processEvent(ev) {
+    S.dirty = true;
+    const blocked = S.run.blockedAt != null && S.run.source === ipOf(ev);
+    if (blocked) {
+      S.session.dropped++;
+      addLog(ev, 'DROP');
+      if (S.session.dropped % 4 === 1) spawnDot(ev, 'is-deny');
+      return;
+    }
+    S.session.inspected++;
+    S.buf.push(ev);
+    if (S.buf.length > 400) S.buf.shift();
+    const fired = S.run.phase === 'idle' || S.run.phase === 'attack' ? evaluate(ev) : null;
+    const verdict = verdictOf(ev);
+    addLog(ev, verdict);
+    const dense = S.events.length > 40 && S.idx % 3 !== 0;
+    if (!dense) spawnDot(ev, verdict === 'WATCH' ? 'is-warn' : '');
+    if (fired) onFire(ev, fired);
+  }
+
+  function onFire(ev, fired) {
+    const r = S.run;
+    r.detect = ev.t;
+    r.ruleId = fired.rule.id;
+    r.source = ipOf(ev);
+    r.phase = 'detected';
+    setState('DETECTED', 'is-warn');
+    setStep(0, 'done');
+    setStep(1, 'active');
+    setNode(ev.dst, 'is-target', true);
+    showAlert(ev, fired.rule, fired.detail);
+    refs.topohint.textContent = 'detection fired';
+    renderMetrics();
+    const at = ev.t + 700;
+    S.actions.push({ at, fn: () => applyBlock(ev) });
+  }
+
+  function applyBlock(ev) {
+    const r = S.run;
+    r.blockedAt = S.now;
+    r.respond = S.now;
+    r.phase = 'blocked';
+    if (S.session.blocked.indexOf(r.source) === -1) S.session.blocked.push(r.source);
+    setState('BLOCKED', 'is-ok');
+    setStep(1, 'done');
+    setStep(2, 'done');
+    addFirewall(ev, false);
+    updateTgAct('Blocked at the edge firewall. Waiting for the admin to approve recovery.');
+    setNode('router', 'is-blocked', true);
+    refs.topohint.textContent = 'source dropped at router';
+    renderMetrics();
+    S.actions.push({ at: S.now + 500, fn: showApproval });
+  }
+
+  function showApproval() {
+    const r = S.run;
+    if (r.phase !== 'blocked') return;
+    r.phase = 'awaiting';
+    setState('AWAITING APPROVAL', 'is-warn');
+    setStep(3, 'active');
+    refs.apptext.textContent = 'The attack stopped, but ' + r.source + ' stays blocked. Restore normal traffic and unblock it?';
+    refs.approval.classList.remove('is-hidden');
+  }
+
+  function decide(approve) {
+    const r = S.run;
+    if (r.phase !== 'awaiting') return;
+    refs.approval.classList.add('is-hidden');
+    if (approve) {
+      r.phase = 'recovered';
+      addFirewall({ sip: r.source }, true);
+      setState('RECOVERED', 'is-ok');
+      updateTgAct('Admin approved recovery. ' + r.source + ' unblocked.');
+      refs.topohint.textContent = 'recovery approved';
+      setNode('router', 'is-blocked', false);
+    } else {
+      r.phase = 'contained';
+      setState('CONTAINED', 'is-warn');
+      updateTgAct('Admin kept ' + r.source + ' blocked. No recovery.');
+      refs.topohint.textContent = 'source stays blocked';
+    }
+    setStep(3, 'done');
+    renderMetrics();
+  }
+  refs.approve.addEventListener('click', () => decide(true));
+  refs.deny.addEventListener('click', () => decide(false));
+
+  /* ---------- run control ---------- */
+  function clearRun() {
+    S.events = []; S.idx = 0; S.buf = []; S.actions = []; S.dots = [];
+    S.run = { detect: null, respond: null, ruleId: null, source: null, blockedAt: null, phase: 'idle' };
+    gDots.innerHTML = '';
+    tg.innerHTML = '<div class="sgc-empty"><b>No alerts yet</b><span>The detector is armed. Start a scenario to see the message the admin would get.</span></div>';
+    refs.fwList.innerHTML = '';
+    const fwe = el('li', 'sgc-fwempty', 'No rules written.');
+    refs.fwList.appendChild(fwe);
+    refs.approval.classList.add('is-hidden');
+    refs.log.innerHTML = '<div class="sgc-empty is-tight"><span>Nothing on the wire yet.</span></div>';
+    S.logRows = 0;
+    refs.logcount.textContent = '0 events';
+    [0, 1, 2, 3].forEach((i) => setStep(i, null));
+    Object.keys(ruleEls).forEach((id) => {
+      ruleEls[id].card.classList.remove('is-fired');
+      ruleEls[id].state.textContent = 'ARMED';
+      ruleEls[id].bar.style.width = '0%';
+      ruleEls[id].val.textContent = '0';
+    });
+    Object.keys(NODES).forEach((id) => {
+      ['is-target', 'is-attacker', 'is-compromised', 'is-blocked'].forEach((c) => setNode(id, c, false));
+    });
+    refs.topohint.textContent = 'idle';
+    nodeEls.internet.sub.textContent = NODES.internet.sub;
+  }
+
+  function startScenario(id) {
+    const s = SCENARIOS.find((x) => x.id === id);
+    if (!s) return;
+    clearRun();
+    S.scenario = s;
+    S.session.runs++;
+    S.events = s.gen().slice().sort((a, b) => a.t - b.t);
+    S.now = 0;
+    S.last = 0;
+    S.run.phase = 'attack';
+    wrap.setAttribute('data-phase', 'attack');
+    setState('ATTACK RUNNING', 'is-danger');
+    refs.topohint.textContent = s.name.toLowerCase() + ' in progress';
+    if (s.id !== 'lateral') {
+      setNode('internet', 'is-attacker', true);
+      nodeEls.internet.sub.textContent = s.src;
+    }
+    if (s.id === 'lateral') setNode('admin', 'is-compromised', true);
+    else if (s.id === 'scan' || s.id === 'flood') setNode('server', 'is-target', true);
+    else if (s.id === 'brute') setNode('server', 'is-target', true);
+    renderMetrics();
+    ensureLoop();
+  }
+
+  function resetAll() {
+    clearRun();
+    S.session = { inspected: 0, dropped: 0, blocked: [], runs: 0 };
+    S.scenario = null;
+    S.running = false;
+    S.now = 0;
+    refs.clock.textContent = '00:00.0';
+    setState('IDLE', 'is-idle');
+    wrap.setAttribute('data-phase', 'idle');
+    renderMetrics();
+  }
+
+  /* Events and scheduled responses are consumed in time order, so a block
+     takes effect on the packets that arrive after it, not before it. */
+  function drain(until) {
+    for (;;) {
+      const ev = S.events[S.idx];
+      const ac = S.actions[0];
+      const evT = ev ? ev.t : Infinity;
+      const acT = ac ? ac.at : Infinity;
+      if (evT > until && acT > until) return;
+      if (evT <= acT) {
+        S.idx++;
+        S.now = evT;
+        processEvent(ev);
+      } else {
+        S.now = acT;
+        S.actions.shift().fn();
+      }
+    }
+  }
+
+  function tick() {
+    drain(S.now);
+    if (S.dirty) { renderMetrics(); S.dirty = false; }
+    stepDots();
+    refs.clock.textContent = clock(S.now);
+    if (S.idx >= S.events.length && S.actions.length === 0 && S.dots.length === 0) {
+      if (S.run.phase === 'attack' || S.run.phase === 'detected' || S.run.phase === 'blocked') return;
+      S.running = false;
+    }
+  }
+
+  function frame(ts) {
+    if (!S.running) return;
+    if (!S.last) S.last = ts;
+    const dt = Math.min(64, ts - S.last);
+    S.last = ts;
+    S.now += dt;
+    tick();
+    if (S.running) S.raf = requestAnimationFrame(frame);
+  }
+
+  function ensureLoop() {
+    if (S.running) return;
+    S.running = true;
+    S.last = 0;
+    S.raf = requestAnimationFrame(frame);
+  }
+
+  function fastForward(ms) {
+    drain(ms);
+    S.now = ms;
+    renderMetrics();
+    S.dots.forEach((d) => d.el.remove());
+    S.dots = [];
+    refs.clock.textContent = clock(S.now);
+  }
+
+  const handle = {
+    start: startScenario,
+    reset: resetAll,
+    fastForward,
+    approve: () => decide(true),
+    deny: () => decide(false),
+    get phase() { return S.run.phase; },
+    destroy() {
+      S.running = false;
+      cancelAnimationFrame(S.raf);
+      if (handle._ro) handle._ro.disconnect();
+      window.removeEventListener('resize', syncLayout);
+      root.innerHTML = '';
+    }
+  };
+
+  let mode = 'desktop';
+  function syncLayout() {
+    const w = root.clientWidth || 0;
+    const next = w && w < 520 ? 'mobile' : 'desktop';
+    if (next === mode) return;
+    mode = next;
+    layout(mode);
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(syncLayout);
+    ro.observe(root);
+    handle._ro = ro;
+  } else {
+    window.addEventListener('resize', syncLayout);
+  }
+  syncLayout();
+
+  renderMetrics();
+  if (opts.autorun) {
+    startScenario(opts.autorun.scenario);
+    fastForward(opts.autorun.ms || 8000);
+    if (opts.autorun.approve === 'yes') decide(true);
+    if (opts.autorun.approve === 'no') decide(false);
+    S.running = false;
+    cancelAnimationFrame(S.raf);
+  }
+  return handle;
+}
+
+const params = new URLSearchParams(location.search);
+const scenario = params.get('scenario');
+const autorun = scenario ? { scenario, ms: Number(params.get('ms') || 8000), approve: params.get('approve') || '' } : null;
+window.sgConsole = mountConsole(document.getElementById('console'), { autorun });
+</script>
+</body>
+</html>
