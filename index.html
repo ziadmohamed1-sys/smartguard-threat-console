@@ -4,276 +4,865 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>SmartGuard Threat Console — interactive simulation</title>
-<meta name="description" content="An interactive simulation of SmartGuard: detection rules, Telegram alert, firewall block and human-approved recovery, run on synthetic traffic." />
-<style>
+<meta name="description" content="SmartGuard at work: a device goes down, the n8n workflow sweeps the VLAN, analyses the flows, reads the dead device's last packets, names a root-cause candidate and waits for a human to approve containment. Simulation on synthetic traffic." />
+<meta name="color-scheme" content="dark" />
 
-:root { color-scheme: dark; }
+<style>
+:root {
+  --bg: #04070e;
+  --ink: #e6eefc;
+  --ink2: #93a9c6;
+  --ink3: #5c7593;
+  --cyan: #3fe3f5;
+  --amber: #ffb454;
+  --red: #ff4d6a;
+  --green: #37e0a0;
+  --line: #16253c;
+  --line2: #22405f;
+  --panel: #070d18;
+  --panel2: #0a1322;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  background: #050b16;
-  color: #dce8f7;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
-.sg-page { max-width: 1180px; margin: 0 auto; padding: 34px 20px 56px; display: flex; flex-direction: column; gap: 18px; }
-.sg-hero { display: flex; flex-direction: column; gap: 8px; max-width: 780px; }
-.sg-kicker { margin: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase; color: #3fe3f5; }
-.sg-hero h1 { margin: 0; font-size: clamp(26px, 4.6vw, 40px); line-height: 1.1; letter-spacing: -0.02em; font-weight: 600; }
-.sg-lede { margin: 0; font-size: 15px; line-height: 1.6; color: #a9bdd6; }
-.sg-note {
-  margin: 4px 0 0; font-size: 11.5px; line-height: 1.55; color: #7f97b5;
-  border-left: 2px solid rgba(255,180,84,0.5); padding-left: 10px;
-}
-.sg-about { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 6px; }
-.sg-about div { border-top: 1px solid #1b2d47; padding-top: 10px; }
-.sg-about h2 { margin: 0 0 5px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #8ea6c4; font-weight: 600; }
-.sg-about p { margin: 0; font-size: 12.5px; line-height: 1.6; color: #a9bdd6; }
-.sg-foot { margin: 6px 0 0; font-size: 11px; color: #617c9c; line-height: 1.6; }
-@media (max-width: 720px) {
-  .sg-page { padding: 22px 12px 40px; }
-  .sg-about { grid-template-columns: minmax(0, 1fr); }
-  .sg-lede { font-size: 14px; }
-}
-
-/* SmartGuard Threat Console — self-contained console styles (prefix: sgc-). */
-
-.sgc {
-  --sgc-bg: #050b16;
-  --sgc-panel: #0a1524;
-  --sgc-panel-2: #0d1c2f;
-  --sgc-line: #1b2d47;
-  --sgc-line-2: #24405f;
-  --sgc-ink: #dce8f7;
-  --sgc-ink-2: #8ea6c4;
-  --sgc-ink-3: #617c9c;
-  --sgc-cyan: #3fe3f5;
-  --sgc-amber: #ffb454;
-  --sgc-red: #ff4d6a;
-  --sgc-green: #37e0a0;
-  --sgc-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --sgc-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  box-sizing: border-box;
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
   background:
-    radial-gradient(900px 420px at 12% -10%, rgba(63, 227, 245, 0.10), transparent 62%),
-    radial-gradient(700px 380px at 92% 108%, rgba(63, 227, 245, 0.06), transparent 60%),
-    var(--sgc-bg);
-  color: var(--sgc-ink);
-  font-family: var(--sgc-sans);
-  font-size: 13px;
-  line-height: 1.45;
-  border-radius: 18px;
+    radial-gradient(1100px 620px at 14% -12%, rgba(63, 227, 245, 0.10), transparent 60%),
+    radial-gradient(900px 520px at 92% 106%, rgba(63, 227, 245, 0.07), transparent 62%),
+    radial-gradient(700px 400px at 50% 40%, rgba(255, 77, 106, 0.03), transparent 70%);
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.5;
+  background-image:
+    linear-gradient(rgba(63, 227, 245, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(63, 227, 245, 0.045) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(80% 60% at 50% 0%, #000 0%, transparent 78%);
+  -webkit-mask-image: radial-gradient(80% 60% at 50% 0%, #000 0%, transparent 78%);
+}
+.sg-page {
+  position: relative;
+  z-index: 1;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 40px 22px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* page header */
+.sg-hero { display: flex; flex-direction: column; gap: 10px; max-width: 820px; }
+.sg-kicker {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.sg-kicker::before {
+  content: "";
+  width: 26px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cyan));
+}
+.sg-hero h1 {
+  margin: 0;
+  font-size: clamp(28px, 5vw, 46px);
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+  text-shadow: 0 0 46px rgba(63, 227, 245, 0.22);
+}
+.sg-lede { margin: 0; font-size: 15px; line-height: 1.6; color: #a9bdd6; max-width: 700px; }
+.sg-note {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #7f97b5;
+  border-left: 2px solid rgba(255, 180, 84, 0.5);
+  padding-left: 11px;
+  max-width: 760px;
+}
+.sg-about { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 8px; }
+.sg-about div { border-top: 1px solid var(--line); padding-top: 11px; }
+.sg-about h2 { margin: 0 0 6px; font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: #8ea6c4; font-weight: 600; }
+.sg-about p { margin: 0; font-size: 12.5px; line-height: 1.65; color: #a9bdd6; }
+.sg-foot { margin: 4px 0 0; font-size: 11px; color: #617c9c; line-height: 1.6; }
+
+/* ============================ console shell ============================ */
+.sgc {
+  position: relative;
+  border-radius: 20px;
   padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  background:
+    radial-gradient(1200px 560px at 20% -20%, rgba(63, 227, 245, 0.08), transparent 62%),
+    linear-gradient(180deg, #060c17 0%, #04080f 100%);
+  border: 1px solid var(--line);
+  box-shadow: 0 30px 90px -40px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
   overflow: hidden;
 }
 .sgc *, .sgc *::before, .sgc *::after { box-sizing: border-box; }
-.sgc h3 { margin: 0; white-space: nowrap; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--sgc-ink-2); }
-.sgc code { font-family: var(--sgc-mono); }
+.sgc code { font-family: var(--mono); }
+.sgc h3 { margin: 0; font-size: 10.5px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink2); white-space: nowrap; }
 
 /* top bar */
 .sgc-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.sgc-brand { display: flex; align-items: center; gap: 9px; }
+.sgc-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .sgc-mark {
-  display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px;
-  background: linear-gradient(160deg, rgba(63,227,245,0.9), rgba(63,227,245,0.35));
-  color: #04121d; font-family: var(--sgc-mono); font-weight: 700; font-size: 11px; letter-spacing: -0.02em;
+  display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
+  background: linear-gradient(155deg, rgba(63, 227, 245, 0.95), rgba(63, 227, 245, 0.28));
+  color: #04121d; font-family: var(--mono); font-weight: 700; font-size: 11.5px; letter-spacing: -0.03em;
+  box-shadow: 0 0 22px rgba(63, 227, 245, 0.35);
 }
-.sgc-brandtxt { display: flex; flex-direction: column; font-size: 10px; letter-spacing: 0.16em; color: var(--sgc-ink-2); line-height: 1.25; }
-.sgc-brandtxt b { font-size: 12.5px; letter-spacing: 0.1em; color: var(--sgc-ink); font-weight: 600; }
+.sgc-brandtxt { display: flex; flex-direction: column; font-size: 9.5px; letter-spacing: 0.2em; color: var(--ink3); line-height: 1.3; }
+.sgc-brandtxt b { font-size: 12.5px; letter-spacing: 0.12em; color: var(--ink); font-weight: 600; }
 .sgc-mode {
-  display: inline-flex; align-items: center; gap: 7px; margin-left: auto;
-  font-family: var(--sgc-mono); font-size: 9.5px; letter-spacing: 0.1em; color: var(--sgc-ink-2);
-  border: 1px solid var(--sgc-line); border-radius: 999px; padding: 5px 10px;
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: 9px; letter-spacing: 0.14em; color: var(--ink2);
+  border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px;
+  background: rgba(63, 227, 245, 0.03);
 }
-.sgc-livedot { width: 6px; height: 6px; border-radius: 50%; background: var(--sgc-cyan); box-shadow: 0 0 0 3px rgba(63,227,245,0.14); }
-.sgc-status { display: flex; align-items: center; gap: 8px; }
-.sgc-clock { font-family: var(--sgc-mono); font-size: 12px; color: var(--sgc-ink-2); letter-spacing: 0.06em; }
+.sgc-livedot { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 0 3px rgba(63, 227, 245, 0.14); animation: livePulse 2.6s ease-in-out infinite; }
+@keyframes livePulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.sgc-status { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.sgc-clock { font-family: var(--mono); font-size: 14px; color: var(--ink2); letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
 .sgc-chip {
-  font-family: var(--sgc-mono); font-size: 9.5px; letter-spacing: 0.12em; padding: 4px 9px; border-radius: 4px;
-  border: 1px solid var(--sgc-line-2); color: var(--sgc-ink-2); white-space: nowrap;
+  font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.14em; padding: 5px 10px; border-radius: 5px;
+  border: 1px solid var(--line2); color: var(--ink2); white-space: nowrap; transition: color 200ms ease, border-color 200ms ease, background 200ms ease;
 }
-.sgc-chip.is-idle { color: var(--sgc-ink-3); }
-.sgc-chip.is-danger { color: var(--sgc-red); border-color: rgba(255,77,106,0.5); background: rgba(255,77,106,0.10); }
-.sgc-chip.is-warn { color: var(--sgc-amber); border-color: rgba(255,180,84,0.5); background: rgba(255,180,84,0.10); }
-.sgc-chip.is-ok { color: var(--sgc-cyan); border-color: rgba(63,227,245,0.5); background: rgba(63,227,245,0.10); }
+.sgc-chip.is-idle { color: var(--ink3); }
+.sgc-chip.is-danger { color: var(--red); border-color: rgba(255, 77, 106, 0.55); background: rgba(255, 77, 106, 0.12); box-shadow: 0 0 22px -6px rgba(255, 77, 106, 0.6); }
+.sgc-chip.is-warn { color: var(--amber); border-color: rgba(255, 180, 84, 0.5); background: rgba(255, 180, 84, 0.1); }
+.sgc-chip.is-ok { color: var(--cyan); border-color: rgba(63, 227, 245, 0.5); background: rgba(63, 227, 245, 0.1); }
+.sgc-snd {
+  font-family: var(--mono); font-size: 9px; letter-spacing: 0.14em; padding: 6px 10px; border-radius: 5px;
+  border: 1px solid var(--line2); background: transparent; color: var(--ink3); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 7px; min-height: 30px;
+}
+.sgc-snd:hover { color: var(--ink); border-color: var(--cyan); }
+.sgc-snd i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; display: inline-block; }
+.sgc-snd.is-on { color: var(--cyan); border-color: rgba(63, 227, 245, 0.55); }
 
 /* metrics */
-.sgc-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.sgc-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
 .sgc-metric {
-  background: var(--sgc-panel); border: 1px solid var(--sgc-line); border-radius: 10px;
-  padding: 8px 10px; display: flex; flex-direction: column; gap: 1px; min-width: 0;
+  position: relative;
+  background: linear-gradient(180deg, rgba(10, 19, 34, 0.9), rgba(7, 13, 24, 0.9));
+  border: 1px solid var(--line); border-radius: 11px;
+  padding: 9px 11px 8px; display: flex; flex-direction: column; gap: 1px; min-width: 0;
+  overflow: hidden;
 }
-.sgc-mlabel { font-size: 9.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--sgc-ink-3); }
-.sgc-mval { font-family: var(--sgc-mono); font-size: 18px; font-weight: 600; color: var(--sgc-cyan); letter-spacing: -0.01em; }
-.sgc-mscope { font-family: var(--sgc-mono); font-size: 8.5px; letter-spacing: 0.1em; color: var(--sgc-ink-3); text-transform: uppercase; }
+.sgc-metric::after {
+  content: ""; position: absolute; left: 11px; right: 11px; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, rgba(63, 227, 245, 0.5), transparent);
+}
+.sgc-mlabel { font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink3); }
+.sgc-mval {
+  font-family: var(--mono); font-size: 21px; font-weight: 600; color: var(--cyan);
+  letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.15;
+  transition: color 240ms ease, text-shadow 240ms ease;
+}
+.sgc-metric.is-hot .sgc-mval { color: #fff; text-shadow: 0 0 22px rgba(63, 227, 245, 0.8); }
+.sgc-mscope { font-family: var(--mono); font-size: 8px; letter-spacing: 0.14em; color: var(--ink3); text-transform: uppercase; }
 
-/* panels */
-.sgc-main { display: grid; grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr); gap: 10px; align-items: start; }
-.sgc-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.sgc-panel { background: var(--sgc-panel); border: 1px solid var(--sgc-line); border-radius: 12px; padding: 11px; min-width: 0; }
-.sgc-phead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
-.sgc-hint { font-family: var(--sgc-mono); font-size: 9.5px; letter-spacing: 0.06em; color: var(--sgc-ink-3); text-align: right; }
-
-
-/* topology */
-.sgc-topobody { display: flex; flex-direction: column; gap: 6px; }
-.sgc-svg { width: 100%; height: auto; display: block; }
-.sgc-link { stroke: var(--sgc-line-2); stroke-width: 1; }
-.sgc-box { fill: #0e1e32; stroke: #26415f; stroke-width: 1; transition: fill 160ms ease, stroke 160ms ease; }
-.sgc-nlabel { fill: var(--sgc-ink); font-family: var(--sgc-mono); font-size: 9px; font-weight: 600; letter-spacing: 0.04em; text-anchor: middle; }
-.sgc-nsub { fill: var(--sgc-ink-3); font-family: var(--sgc-mono); font-size: 8px; text-anchor: middle; }
-.sgc-node.is-target .sgc-box { stroke: var(--sgc-amber); fill: #241a0d; }
-.sgc-node.is-attacker .sgc-box { stroke: var(--sgc-red); fill: #26101a; }
-.sgc-node.is-compromised .sgc-box { stroke: var(--sgc-red); fill: #2a1120; }
-.sgc-node.is-blocked .sgc-box { stroke: var(--sgc-cyan); }
-.sgc-dot { fill: var(--sgc-cyan); opacity: 0.95; }
-.sgc-dot.is-warn { fill: var(--sgc-amber); }
-.sgc-dot.is-deny { fill: var(--sgc-red); }
-.sgc-legend { display: flex; gap: 12px; font-family: var(--sgc-mono); font-size: 9px; color: var(--sgc-ink-3); letter-spacing: 0.05em; }
-.sgc-legend span { display: inline-flex; align-items: center; gap: 5px; }
+/* ============================ hero stage ============================ */
+.sgc-stage {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--line2);
+  background: radial-gradient(900px 460px at 50% 40%, rgba(9, 24, 42, 0.9), #040a13 70%);
+  aspect-ratio: 1400 / 760;
+  isolation: isolate;
+  cursor: crosshair;
+}
+.sgc-stage.is-mobile { aspect-ratio: 380 / 392; }
+.sgc-stage-bg {
+  position: absolute;
+  inset: -46px;
+  pointer-events: none;
+  background-image:
+    radial-gradient(420px 300px at 18% 22%, rgba(63, 227, 245, 0.10), transparent 70%),
+    radial-gradient(520px 340px at 78% 74%, rgba(63, 227, 245, 0.07), transparent 70%),
+    linear-gradient(rgba(63, 227, 245, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(63, 227, 245, 0.055) 1px, transparent 1px);
+  background-size: auto, auto, 46px 46px, 46px 46px;
+  transform: translate3d(calc(var(--px, 0) * 9px), calc(var(--py, 0) * 7px), 0);
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  z-index: 0;
+}
+.sgc-map {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: block;
+  transform: translate3d(calc(var(--px, 0) * -4px), calc(var(--py, 0) * -3px), 0);
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  overflow: visible;
+}
+.sgc-stage-hud { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.sgc-hud { position: absolute; font-family: var(--mono); font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink3); }
+.sgc-hud-tl { top: 13px; left: 15px; display: flex; flex-direction: column; gap: 3px; }
+.sgc-hud-tr { top: 13px; right: 15px; text-align: right; max-width: 46%; color: var(--ink2); }
+.sgc-hud-bl { bottom: 13px; left: 15px; }
+.sgc-hud-br { bottom: 13px; right: 15px; text-align: right; }
+.sgc-hud-title { font-size: 12px; letter-spacing: 0.18em; color: var(--ink); font-weight: 600; }
+.sgc-hud-sub { color: var(--ink3); }
+.sgc-hud b { color: var(--cyan); font-weight: 600; }
+.sgc-legend { display: flex; gap: 14px; font-family: var(--mono); font-size: 9px; color: var(--ink3); letter-spacing: 0.08em; }
+.sgc-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .sgc-k { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
-.sgc-k.is-ok { background: var(--sgc-cyan); }
-.sgc-k.is-warn { background: var(--sgc-amber); }
-.sgc-k.is-deny { background: var(--sgc-red); }
+.sgc-k.is-ok { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+.sgc-k.is-warn { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+.sgc-k.is-deny { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+/* scan sweep + edge flash + corner brackets */
+.sgc-scan {
+  position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0;
+  background: linear-gradient(180deg, transparent 0%, rgba(63, 227, 245, 0.02) 40%, rgba(63, 227, 245, 0.30) 49.6%, rgba(255, 255, 255, 0.85) 50%, rgba(63, 227, 245, 0.30) 50.4%, rgba(63, 227, 245, 0.02) 60%, transparent 100%);
+  background-size: 100% 42%;
+  background-repeat: no-repeat;
+  background-position: 0 -50%;
+}
+.sgc-scan.is-run { animation: sweep 900ms cubic-bezier(0.4, 0, 0.2, 1) 1; }
+@keyframes sweep {
+  0% { opacity: 0; background-position: 0 -50%; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { opacity: 0; background-position: 0 150%; }
+}
+.sgc-bracket { position: absolute; width: 20px; height: 20px; border: 1px solid rgba(63, 227, 245, 0.4); z-index: 3; pointer-events: none; }
+.sgc-bracket.tl { top: 8px; left: 8px; border-right: 0; border-bottom: 0; }
+.sgc-bracket.tr { top: 8px; right: 8px; border-left: 0; border-bottom: 0; }
+.sgc-bracket.bl { bottom: 8px; left: 8px; border-right: 0; border-top: 0; }
+.sgc-bracket.br { bottom: 8px; right: 8px; border-left: 0; border-top: 0; }
+
+/* svg network */
+.sgc-edge-flow { stroke: rgba(63, 227, 245, 0.16); stroke-width: 1.2; fill: none; stroke-dasharray: 2 10; animation: flow 9s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -120; } }
+.sgc-link { stroke: rgba(63, 227, 245, 0.22); stroke-width: 1.4; fill: none; transition: stroke 180ms ease, stroke-width 180ms ease; }
+.sgc-link.is-live { stroke: rgba(63, 227, 245, 0.95); stroke-width: 2.2; }
+.sgc-link.is-deny { stroke: rgba(255, 77, 106, 0.9); stroke-width: 2.2; }
+.sgc-perim { stroke: rgba(255, 180, 84, 0.28); stroke-width: 1; stroke-dasharray: 5 6; fill: none; }
+.sgc-perim-label { fill: rgba(255, 180, 84, 0.62); font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.18em; }
+
+.nd { cursor: pointer; }
+.nd-scale, .nd-shake { transform-box: fill-box; transform-origin: center; }
+.nd-scale { transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nd:hover .nd-scale, .nd:focus-visible .nd-scale { transform: scale(1.055); }
+.nd-card {
+  fill: url(#ndFill);
+  stroke: #2a4a6d;
+  stroke-width: 1.2;
+  transition: fill 220ms ease, stroke 220ms ease;
+}
+.nd-top { stroke: rgba(63, 227, 245, 0.35); stroke-width: 1.6; stroke-linecap: round; transition: stroke 220ms ease; }
+.nd-glow { fill: rgba(63, 227, 245, 0.05); opacity: 0.9; }
+.nd-nlabel { fill: var(--ink); font-family: var(--mono); font-size: 13px; font-weight: 600; letter-spacing: 0.03em; text-anchor: middle; }
+.nd-nsub { fill: var(--ink3); font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.04em; text-anchor: middle; }
+.nd-tag { fill: var(--ink3); font-family: var(--mono); font-size: 8px; letter-spacing: 0.16em; text-anchor: middle; opacity: 0; transition: opacity 200ms ease; }
+.nd-ring { fill: none; stroke: transparent; stroke-width: 1.6; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.nd-glitch { opacity: 0; }
+.nd.is-target .nd-card { stroke: var(--amber); fill: #22190c; }
+.nd.is-target .nd-top { stroke: rgba(255, 180, 84, 0.9); }
+.nd.is-target .nd-glow { fill: rgba(255, 180, 84, 0.09); }
+.nd.is-target .nd-ring { stroke: var(--amber); opacity: 1; animation: ringPulse 1.7s ease-out infinite; }
+.nd.is-target .nd-tag { fill: var(--amber); opacity: 1; }
+.nd.is-attacker .nd-card { stroke: var(--red); fill: #240e18; }
+.nd.is-attacker .nd-top { stroke: rgba(255, 77, 106, 0.9); }
+.nd.is-attacker .nd-glow { fill: rgba(255, 77, 106, 0.12); }
+.nd.is-attacker .nd-nsub { fill: #ff8a9c; }
+.nd.is-compromised .nd-card { stroke: var(--red); fill: #2b0f1d; animation: cardFlicker 3.4s steps(1, end) infinite; }
+.nd.is-compromised .nd-top { stroke: rgba(255, 77, 106, 0.95); }
+.nd.is-compromised .nd-glow { fill: rgba(255, 77, 106, 0.16); }
+.nd.is-compromised .nd-ring { stroke: var(--red); opacity: 1; animation: ringPulse 1.2s ease-out infinite; }
+.nd.is-compromised .nd-tag { fill: var(--red); opacity: 1; }
+.nd.is-compromised .nd-glitch { opacity: 0; animation: glitchBars 2.4s steps(1, end) infinite; }
+.nd.is-compromised .nd-nlabel { fill: #ffd9df; }
+.nd.is-blocked .nd-card { stroke: var(--cyan); fill: #07202b; }
+.nd.is-blocked .nd-top { stroke: rgba(63, 227, 245, 0.95); }
+.nd.is-blocked .nd-ring { stroke: var(--cyan); opacity: 1; animation: ringPulse 1.9s ease-out infinite; }
+.nd.is-blocked .nd-tag { fill: var(--cyan); opacity: 1; }
+.nd.is-hit .nd-shake { animation: shake 320ms cubic-bezier(0.36, 0.07, 0.19, 0.97) 1; }
+@keyframes ringPulse { 0% { opacity: 0.85; transform: scale(1); } 70% { opacity: 0; transform: scale(1.09); } 100% { opacity: 0; transform: scale(1.09); } }
+@keyframes shake {
+  0%, 100% { transform: translate(0, 0); }
+  15% { transform: translate(-2.4px, 1.2px); }
+  35% { transform: translate(2.2px, -1.4px); }
+  55% { transform: translate(-1.6px, -1px); }
+  75% { transform: translate(1.2px, 1.2px); }
+}
+@keyframes cardFlicker {
+  0%, 92%, 100% { fill: #2b0f1d; }
+  93% { fill: #3d1226; }
+  95% { fill: #24101c; }
+  97% { fill: #37152a; }
+}
+@keyframes glitchBars {
+  0%, 84%, 100% { opacity: 0; }
+  85% { opacity: 0.85; }
+  88% { opacity: 0; }
+  90% { opacity: 0.6; }
+  93% { opacity: 0; }
+}
+.nd-hit-ring { fill: none; stroke: var(--red); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.nd-hit-ring.is-run { animation: hitFlash 620ms ease-out 1; }
+@keyframes hitFlash {
+  0% { opacity: 0.95; transform: scale(0.4); stroke-width: 4; }
+  60% { opacity: 0.35; }
+  100% { opacity: 0; transform: scale(2.2); stroke-width: 0.6; }
+}
+.sgc-dot { fill: var(--cyan); }
+.sgc-dot.is-warn { fill: var(--amber); }
+.sgc-dot.is-deny { fill: var(--red); }
+.sgc-trail { stroke: var(--cyan); stroke-width: 1.6; stroke-linecap: round; opacity: 0.45; }
+.sgc-trail.is-warn { stroke: var(--amber); }
+.sgc-trail.is-deny { stroke: var(--red); opacity: 0.3; }
+
+/* ============================ panels grid ============================ */
+.sgc-grid { display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.sgc-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sgc-panel {
+  background: linear-gradient(180deg, rgba(9, 16, 29, 0.92), rgba(6, 11, 20, 0.92));
+  border: 1px solid var(--line); border-radius: 13px; padding: 12px; min-width: 0;
+}
+.sgc-phead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.sgc-hint { font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em; color: var(--ink3); text-align: right; text-transform: uppercase; }
 
 /* scenarios */
-.sgc-scenarios { display: flex; flex-direction: column; gap: 6px; }
+.sgc-scenarios { display: flex; flex-direction: column; gap: 7px; }
 .sgc-scn {
-  display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
-  background: var(--sgc-panel-2); border: 1px solid var(--sgc-line); border-radius: 9px;
-  padding: 8px 10px; color: var(--sgc-ink); font-family: inherit; font-size: 12px; cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+  position: relative;
+  display: flex; gap: 11px; align-items: flex-start; text-align: left; width: 100%;
+  background: rgba(10, 19, 34, 0.75); border: 1px solid var(--line); border-radius: 10px;
+  padding: 9px 11px; color: var(--ink); font-family: inherit; font-size: 12px; cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+  overflow: hidden;
 }
-.sgc-scn:hover, .sgc-scn:focus-visible { border-color: rgba(63,227,245,0.65); background: #102236; outline: none; }
+.sgc-scn::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+  background: var(--cyan); opacity: 0; transition: opacity 160ms ease;
+}
+.sgc-scn:hover, .sgc-scn:focus-visible {
+  border-color: rgba(63, 227, 245, 0.6); background: rgba(16, 34, 54, 0.9); outline: none;
+  box-shadow: 0 0 30px -14px rgba(63, 227, 245, 0.9);
+}
+.sgc-scn:hover::before, .sgc-scn:focus-visible::before { opacity: 1; }
 .sgc-scn:active { transform: translateY(1px); }
-.sgc-scnn { font-family: var(--sgc-mono); font-size: 10px; color: var(--sgc-cyan); border: 1px solid rgba(63,227,245,0.35); border-radius: 4px; padding: 2px 5px; margin-top: 1px; }
-.sgc-scnt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.sgc-scnn {
+  font-family: var(--mono); font-size: 10px; color: var(--cyan); border: 1px solid rgba(63, 227, 245, 0.35);
+  border-radius: 5px; padding: 2px 6px; margin-top: 1px; flex: none;
+}
+.sgc-scnt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sgc-scnt b { font-size: 12.5px; font-weight: 600; }
-.sgc-scnt i { font-style: normal; font-size: 11px; color: var(--sgc-ink-2); line-height: 1.35; }
-.sgc-runfoot { margin-top: 8px; display: flex; justify-content: flex-end; }
+.sgc-scnt i { font-style: normal; font-size: 11px; color: var(--ink2); line-height: 1.4; }
+.sgc-scn.is-live { border-color: rgba(255, 77, 106, 0.55); background: rgba(255, 77, 106, 0.07); }
+.sgc-scn.is-live::before { opacity: 1; background: var(--red); }
+.sgc-runfoot { margin-top: 9px; display: flex; justify-content: flex-end; gap: 8px; }
 
 /* buttons */
 .sgc-btn {
-  font-family: var(--sgc-mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase;
-  padding: 8px 12px; border-radius: 6px; cursor: pointer; border: 1px solid var(--sgc-line-2);
-  background: transparent; color: var(--sgc-ink-2); min-height: 34px;
+  font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 8px 12px; border-radius: 6px; cursor: pointer; border: 1px solid var(--line2);
+  background: transparent; color: var(--ink2); min-height: 34px; transition: all 150ms ease;
 }
-.sgc-btn:hover { border-color: var(--sgc-cyan); color: var(--sgc-ink); }
-.sgc-btn.is-quiet { padding: 6px 10px; font-size: 9.5px; }
-.sgc-btn.is-ok { border-color: rgba(63,227,245,0.6); color: var(--sgc-cyan); background: rgba(63,227,245,0.08); }
-.sgc-btn.is-deny { border-color: rgba(255,77,106,0.5); color: var(--sgc-red); background: rgba(255,77,106,0.07); }
+.sgc-btn:hover { border-color: var(--cyan); color: var(--ink); }
+.sgc-btn:active { transform: translateY(1px); }
+.sgc-btn.is-quiet { padding: 7px 11px; font-size: 9.5px; }
+.sgc-btn.is-ok { border-color: rgba(63, 227, 245, 0.6); color: var(--cyan); background: rgba(63, 227, 245, 0.09); }
+.sgc-btn.is-ok:hover { background: rgba(63, 227, 245, 0.18); color: #fff; box-shadow: 0 0 26px -10px var(--cyan); }
+.sgc-btn.is-deny { border-color: rgba(255, 77, 106, 0.5); color: var(--red); background: rgba(255, 77, 106, 0.07); }
+.sgc-btn.is-deny:hover { background: rgba(255, 77, 106, 0.16); color: #fff; }
 
-/* alert */
-.sgc-tg { min-height: 96px; display: flex; flex-direction: column; }
+/* telegram alert */
+.sgc-tg { min-height: 104px; display: flex; flex-direction: column; }
 .sgc-empty {
-  display: flex; flex-direction: column; gap: 3px; justify-content: center; align-items: center; text-align: center;
-  color: var(--sgc-ink-3); font-size: 11.5px; padding: 16px 10px; border: 1px dashed var(--sgc-line); border-radius: 8px; flex: 1;
+  display: flex; flex-direction: column; gap: 4px; justify-content: center; align-items: center; text-align: center;
+  color: var(--ink3); font-size: 11.5px; padding: 18px 10px; border: 1px dashed var(--line);
+  border-radius: 9px; flex: 1;
 }
-.sgc-empty b { color: var(--sgc-ink-2); font-size: 12px; font-weight: 600; }
-.sgc-empty.is-tight { padding: 10px; min-height: 0; }
-.sgc-tgmsg { background: var(--sgc-panel-2); border: 1px solid var(--sgc-line-2); border-left: 2px solid var(--sgc-cyan); border-radius: 4px 10px 10px 4px; padding: 9px 11px; }
-.sgc-tghead { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; }
-.sgc-tgavatar { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: rgba(63,227,245,0.16); color: var(--sgc-cyan); font-family: var(--sgc-mono); font-size: 8px; font-weight: 700; }
-.sgc-tgname { font-size: 11.5px; font-weight: 600; color: var(--sgc-cyan); }
-.sgc-tgtime { margin-left: auto; font-family: var(--sgc-mono); font-size: 9px; color: var(--sgc-ink-3); }
-.sgc-tgtitle { margin: 0 0 4px; font-size: 12.5px; font-weight: 600; color: var(--sgc-amber); }
-.sgc-tgbody { margin: 0 0 5px; font-size: 12px; color: var(--sgc-ink); }
-.sgc-tgmeta { margin: 0 0 5px; font-family: var(--sgc-mono); font-size: 9.5px; color: var(--sgc-ink-3); line-height: 1.5; }
-.sgc-tgact { margin: 0; font-family: var(--sgc-mono); font-size: 9.5px; color: var(--sgc-cyan); }
+.sgc-empty b { color: var(--ink2); font-size: 12px; font-weight: 600; }
+.sgc-empty.is-tight { padding: 11px; min-height: 0; }
+.sgc-tgmsg {
+  background: linear-gradient(180deg, rgba(13, 24, 40, 0.96), rgba(9, 17, 30, 0.96));
+  border: 1px solid var(--line2); border-left: 2px solid var(--cyan);
+  border-radius: 4px 11px 11px 4px; padding: 10px 12px;
+  animation: tgIn 420ms cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+@keyframes tgIn {
+  0% { opacity: 0; transform: translateY(10px) scale(0.985); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+.sgc-tghead { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.sgc-tgavatar {
+  width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(63, 227, 245, 0.16); color: var(--cyan); font-family: var(--mono); font-size: 8px; font-weight: 700;
+}
+.sgc-tgname { font-size: 11.5px; font-weight: 600; color: var(--cyan); }
+.sgc-tgtime { margin-left: auto; font-family: var(--mono); font-size: 9px; color: var(--ink3); }
+.sgc-tgtitle { margin: 0 0 5px; font-size: 13px; font-weight: 600; color: var(--amber); }
+.sgc-tgbody { margin: 0 0 6px; font-size: 12px; color: var(--ink); }
+.sgc-tgmeta { margin: 0 0 6px; font-family: var(--mono); font-size: 9.5px; color: var(--ink3); line-height: 1.5; }
+.sgc-tgact { margin: 0; font-family: var(--mono); font-size: 9.5px; color: var(--cyan); }
+.sgc-tgact::before { content: "> "; color: var(--ink3); }
 
-/* response */
-.sgc-steps { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.sgc-step { display: flex; align-items: center; gap: 5px; font-family: var(--sgc-mono); font-size: 9px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--sgc-ink-3); }
-.sgc-stepdot { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--sgc-line-2); flex: none; }
-.sgc-step.is-active { color: var(--sgc-amber); }
-.sgc-step.is-active .sgc-stepdot { border-color: var(--sgc-amber); background: var(--sgc-amber); box-shadow: 0 0 0 3px rgba(255,180,84,0.15); }
-.sgc-step.is-done { color: var(--sgc-cyan); }
-.sgc-step.is-done .sgc-stepdot { border-color: var(--sgc-cyan); background: var(--sgc-cyan); }
-.sgc-fw { border: 1px solid var(--sgc-line); border-radius: 8px; padding: 7px 9px; background: #071120; }
-.sgc-fwhead { font-family: var(--sgc-mono); font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sgc-ink-3); margin-bottom: 5px; }
-.sgc-fwlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.sgc-fwrule { display: flex; gap: 8px; align-items: baseline; font-family: var(--sgc-mono); font-size: 9.5px; color: var(--sgc-cyan); }
-.sgc-fwrule code { white-space: pre-wrap; word-break: break-all; }
-.sgc-fwrule.is-removed code { color: var(--sgc-ink-3); text-decoration: line-through; }
-.sgc-fwtime { margin-left: auto; color: var(--sgc-ink-3); flex: none; }
-.sgc-fwempty { font-family: var(--sgc-mono); font-size: 9.5px; color: var(--sgc-ink-3); }
-.sgc-approval { margin-top: 9px; border: 1px solid rgba(255,180,84,0.4); background: rgba(255,180,84,0.07); border-radius: 8px; padding: 9px 10px; }
+/* response flow */
+.sgc-flow { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 11px; }
+.sgc-flow::before {
+  content: ""; position: absolute; left: 8%; right: 8%; top: 9px; height: 1px;
+  background: linear-gradient(90deg, rgba(34, 64, 95, 0.9), rgba(34, 64, 95, 0.9));
+}
+.sgc-flow::after {
+  content: ""; position: absolute; left: 8%; top: 9px; height: 1px; width: 0;
+  background: linear-gradient(90deg, var(--cyan), rgba(63, 227, 245, 0.2));
+  transition: width 520ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  box-shadow: 0 0 12px rgba(63, 227, 245, 0.7);
+}
+.sgc[data-progress="1"] .sgc-flow::after { width: 28%; }
+.sgc[data-progress="2"] .sgc-flow::after { width: 56%; }
+.sgc[data-progress="3"] .sgc-flow::after { width: 84%; }
+.sgc[data-progress="4"] .sgc-flow::after { width: 84%; }
+.sgc-step {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--ink3); transition: color 240ms ease; text-align: center;
+}
+.sgc-stepdot {
+  width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--line2);
+  background: #060c16; position: relative; z-index: 1;
+  transition: border-color 220ms ease, background 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+}
+.sgc-step.is-active { color: var(--amber); }
+.sgc-step.is-active .sgc-stepdot { border-color: var(--amber); background: var(--amber); box-shadow: 0 0 0 4px rgba(255, 180, 84, 0.16), 0 0 18px rgba(255, 180, 84, 0.7); animation: stepPulse 1.1s ease-in-out infinite; }
+.sgc-step.is-done { color: var(--cyan); }
+.sgc-step.is-done .sgc-stepdot { border-color: var(--cyan); background: var(--cyan); box-shadow: 0 0 16px rgba(63, 227, 245, 0.8); animation: stepPop 420ms cubic-bezier(0.16, 1, 0.3, 1) 1; }
+@keyframes stepPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+@keyframes stepPop { 0% { transform: scale(0.5); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }
+
+/* terminal */
+.sgc-term {
+  border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: #04090f;
+  font-family: var(--mono);
+}
+.sgc-termbar {
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+  background: linear-gradient(180deg, #0b1522, #08101b); border-bottom: 1px solid var(--line);
+  font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink3);
+}
+.sgc-termbar .sgc-tl { display: flex; gap: 4px; margin-right: 2px; }
+.sgc-termbar .sgc-tl i { width: 6px; height: 6px; border-radius: 50%; background: #1c3a56; }
+.sgc-termbar .sgc-tl i:nth-child(1) { background: rgba(255, 77, 106, 0.55); }
+.sgc-termbar .sgc-tl i:nth-child(2) { background: rgba(255, 180, 84, 0.55); }
+.sgc-termbar .sgc-tl i:nth-child(3) { background: rgba(63, 227, 245, 0.55); }
+.sgc-termbar b { color: var(--ink2); font-weight: 500; letter-spacing: 0.1em; }
+.sgc-termbar .sgc-tright { margin-left: auto; color: var(--ink3); }
+.sgc-termlines { list-style: none; margin: 0; padding: 9px 11px; display: flex; flex-direction: column; gap: 5px; min-height: 62px; }
+.sgc-fwrule { display: flex; gap: 8px; align-items: baseline; font-size: 10.5px; color: var(--cyan); }
+.sgc-fwrule .sgc-prompt { color: var(--ink3); flex: none; }
+.sgc-fwrule code { white-space: pre-wrap; word-break: break-all; color: var(--cyan); }
+.sgc-fwrule .sgc-caret {
+  display: inline-block; width: 6px; height: 12px; background: var(--cyan); vertical-align: -1px;
+  margin-left: 1px; animation: caretBlink 900ms steps(1, end) infinite;
+}
+@keyframes caretBlink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+.sgc-fwtime { margin-left: auto; color: var(--ink3); flex: none; font-size: 9px; }
+.sgc-fwrule.is-removed code { color: var(--ink2); text-decoration: line-through; text-decoration-color: rgba(255, 77, 106, 0.8); }
+.sgc-fwempty { font-size: 10.5px; color: var(--ink3); }
+
+/* approval */
+.sgc-approval {
+  margin-top: 10px; border: 1px solid rgba(255, 180, 84, 0.42);
+  background: linear-gradient(180deg, rgba(255, 180, 84, 0.1), rgba(255, 180, 84, 0.04));
+  border-radius: 9px; padding: 10px 11px;
+  animation: tgIn 380ms cubic-bezier(0.16, 1, 0.3, 1) 1;
+  box-shadow: 0 0 34px -18px rgba(255, 180, 84, 0.9);
+}
 .sgc-approval.is-hidden { display: none; }
-.sgc-apptitle { margin: 0 0 3px; font-family: var(--sgc-mono); font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sgc-amber); }
-.sgc-apptext { margin: 0 0 8px; font-size: 11.5px; color: var(--sgc-ink); }
-.sgc-appbtns { display: flex; gap: 7px; flex-wrap: wrap; }
+.sgc-apptitle { margin: 0 0 4px; font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--amber); }
+.sgc-apptext { margin: 0 0 9px; font-size: 11.5px; color: var(--ink); }
+.sgc-appbtns { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* rules */
-.sgc-rulegrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.sgc-rule { border: 1px solid var(--sgc-line); border-radius: 9px; padding: 8px 9px; background: var(--sgc-panel-2); min-width: 0; transition: border-color 160ms ease; }
-.sgc-rhead { display: flex; justify-content: space-between; gap: 6px; align-items: center; margin-bottom: 5px; }
-.sgc-rid { font-family: var(--sgc-mono); font-size: 8.5px; letter-spacing: 0.06em; color: var(--sgc-ink-3); }
-.sgc-rstate { font-family: var(--sgc-mono); font-size: 8px; letter-spacing: 0.1em; color: var(--sgc-ink-3); border: 1px solid var(--sgc-line); border-radius: 3px; padding: 1px 4px; }
-.sgc-rtitle { font-size: 12px; font-weight: 600; margin-bottom: 3px; }
-.sgc-rcond { font-size: 10.5px; color: var(--sgc-ink-2); line-height: 1.4; min-height: 30px; }
-.sgc-rbar { height: 3px; background: #10203a; border-radius: 2px; overflow: hidden; margin: 6px 0 4px; }
-.sgc-rbar i { display: block; height: 100%; width: 0%; background: var(--sgc-cyan); transition: width 160ms linear; }
-.sgc-rval { font-family: var(--sgc-mono); font-size: 9.5px; color: var(--sgc-ink-2); }
-.sgc-rule.is-fired { border-color: rgba(255,77,106,0.55); background: rgba(255,77,106,0.07); }
-.sgc-rule.is-fired .sgc-rstate { color: var(--sgc-red); border-color: rgba(255,77,106,0.5); }
-.sgc-rule.is-fired .sgc-rbar i { background: var(--sgc-red); }
-.sgc-rule.is-fired .sgc-rval { color: var(--sgc-red); }
+.sgc-rulegrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.sgc-rule {
+  border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px;
+  background: rgba(10, 19, 34, 0.7); min-width: 0; transition: border-color 200ms ease, background 200ms ease, box-shadow 200ms ease;
+}
+.sgc-rhead { display: flex; justify-content: space-between; gap: 6px; align-items: center; margin-bottom: 6px; }
+.sgc-rid { font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.08em; color: var(--ink3); }
+.sgc-rstate { font-family: var(--mono); font-size: 7.5px; letter-spacing: 0.14em; color: var(--ink3); border: 1px solid var(--line); border-radius: 3px; padding: 1px 5px; }
+.sgc-rtitle { font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
+.sgc-rcond { font-size: 10.5px; color: var(--ink2); line-height: 1.45; min-height: 32px; }
+.sgc-rbar { height: 3px; background: #10203a; border-radius: 2px; overflow: hidden; margin: 7px 0 5px; }
+.sgc-rbar i { display: block; height: 100%; width: 0%; background: var(--cyan); transition: width 200ms linear; box-shadow: 0 0 10px rgba(63, 227, 245, 0.8); }
+.sgc-rval { font-family: var(--mono); font-size: 9.5px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.sgc-rule.is-fired { border-color: rgba(255, 77, 106, 0.6); background: rgba(255, 77, 106, 0.08); box-shadow: 0 0 34px -16px rgba(255, 77, 106, 0.95); }
+.sgc-rule.is-fired .sgc-rstate { color: var(--red); border-color: rgba(255, 77, 106, 0.55); }
+.sgc-rule.is-fired .sgc-rbar i { background: var(--red); box-shadow: 0 0 10px rgba(255, 77, 106, 0.9); }
+.sgc-rule.is-fired .sgc-rval { color: var(--red); }
 
 /* log */
-.sgc-logbody { max-height: 172px; overflow-y: auto; font-family: var(--sgc-mono); font-size: 10.5px; display: flex; flex-direction: column; gap: 1px; scrollbar-width: thin; }
-.sgc-row { display: grid; grid-template-columns: 58px minmax(0, 1fr) 86px 48px; gap: 8px; padding: 2px 4px; border-radius: 3px; color: var(--sgc-ink-2); }
-.sgc-row:nth-child(odd) { background: rgba(255,255,255,0.018); }
-.sgc-t { color: var(--sgc-ink-3); }
-.sgc-flow { color: var(--sgc-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sgc-flow i { color: var(--sgc-ink-3); font-style: normal; }
-.sgc-proto { color: var(--sgc-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sgc-v { text-align: right; color: var(--sgc-ink-3); }
-.sgc-row.is-warn .sgc-v { color: var(--sgc-amber); }
-.sgc-row.is-deny .sgc-v { color: var(--sgc-red); }
-.sgc-row.is-deny .sgc-flow { color: var(--sgc-ink-3); }
+.sgc-logbody {
+  max-height: 186px; overflow-y: auto; font-family: var(--mono); font-size: 10.5px;
+  display: flex; flex-direction: column; gap: 1px; scrollbar-width: thin;
+  scrollbar-color: #1d3450 transparent;
+}
+.sgc-logbody::-webkit-scrollbar { width: 8px; }
+.sgc-logbody::-webkit-scrollbar-thumb { background: #1d3450; border-radius: 4px; }
+.sgc-row {
+  display: grid; grid-template-columns: 58px minmax(0, 1fr) 96px 46px; gap: 9px;
+  padding: 2px 4px; border-radius: 3px; color: var(--ink2);
+  animation: rowIn 260ms ease-out 1;
+}
+@keyframes rowIn { 0% { opacity: 0; transform: translateX(-4px); } 100% { opacity: 1; transform: none; } }
+.sgc-row:nth-child(odd) { background: rgba(255, 255, 255, 0.018); }
+.sgc-t { color: var(--ink3); font-variant-numeric: tabular-nums; }
+.sgc-flowc { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sgc-flowc i { color: var(--ink3); font-style: normal; }
+.sgc-proto { color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sgc-v { text-align: right; color: var(--ink3); }
+.sgc-row.is-warn .sgc-v { color: var(--amber); }
+.sgc-row.is-deny .sgc-v { color: var(--red); }
+.sgc-row.is-deny .sgc-flowc { color: var(--ink3); }
 
-.sgc-foot { margin: 0; font-size: 10px; color: var(--sgc-ink-3); line-height: 1.5; }
+.sgc-foot { margin: 0; font-size: 10px; color: var(--ink3); line-height: 1.5; }
 
-@media (max-width: 760px) {
-  .sgc { padding: 11px; gap: 10px; border-radius: 14px; }
-  .sgc-main { display: flex; flex-direction: column; gap: 10px; }
-  .sgc-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sgc-mlabel { min-height: 24px; }
-  .sgc-hint { max-width: 52%; }
-  .sgc-metric:last-child { grid-column: 1 / -1; }
+/* edge flash on detection */
+.sgc-flash {
+  position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: 0;
+  box-shadow: inset 0 0 90px 6px rgba(255, 77, 106, 0.55), inset 0 0 240px 30px rgba(255, 77, 106, 0.22);
+}
+.sgc-flash.is-run { animation: edgeFlash 620ms ease-out 1; }
+@keyframes edgeFlash {
+  0% { opacity: 0; }
+  8% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* opening sequence */
+.sgc-intro {
+  position: fixed; inset: 0; z-index: 80; display: grid; place-items: center;
+  background: radial-gradient(760px 460px at 50% 46%, rgba(9, 26, 44, 0.96), #03060c 72%);
+  color: var(--ink); font-family: var(--sans);
+  transition: opacity 420ms ease, visibility 420ms ease;
+  cursor: pointer;
+}
+.sgc-intro.is-out { opacity: 0; visibility: hidden; }
+.sgc-intro-inner { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px; text-align: center; }
+.sgc-ikicker { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.34em; text-transform: uppercase; color: var(--cyan); opacity: 0; animation: fadeUp 500ms ease 80ms forwards; }
+.sgc-ititle { margin: 0; font-size: clamp(26px, 5.4vw, 46px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; opacity: 0; animation: fadeUp 560ms cubic-bezier(0.16, 1, 0.3, 1) 180ms forwards; }
+.sgc-ititle span { display: block; font-size: 0.44em; letter-spacing: 0.42em; color: var(--cyan); font-family: var(--mono); font-weight: 500; margin-top: 12px; }
+.sgc-loop { width: min(560px, 84vw); height: 88px; overflow: visible; }
+.sgc-loop-line { stroke: rgba(63, 227, 245, 0.22); stroke-width: 1; fill: none; }
+.sgc-loop-draw { stroke: var(--cyan); stroke-width: 1.6; fill: none; stroke-dasharray: 560; stroke-dashoffset: 560; animation: drawLoop 1100ms cubic-bezier(0.4, 0, 0.2, 1) 300ms forwards; filter: drop-shadow(0 0 6px rgba(63, 227, 245, 0.7)); }
+@keyframes drawLoop { to { stroke-dashoffset: 0; } }
+.sgc-loop-node { fill: #041019; stroke: rgba(63, 227, 245, 0.5); stroke-width: 1.4; opacity: 0; animation: nodeIn 380ms ease forwards; }
+.sgc-loop-label { fill: var(--ink2); font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.14em; text-anchor: middle; opacity: 0; animation: fadeUp 400ms ease forwards; }
+@keyframes nodeIn { 0% { opacity: 0; transform: scale(0.4); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes fadeUp { 0% { opacity: 0; transform: translateY(8px); } 100% { opacity: 1; transform: none; } }
+.sgc-ibar { width: min(320px, 70vw); height: 2px; background: rgba(63, 227, 245, 0.16); border-radius: 2px; overflow: hidden; }
+.sgc-ibar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--cyan), #9df6ff); animation: barFill 2100ms linear 180ms forwards; box-shadow: 0 0 12px var(--cyan); }
+@keyframes barFill { to { width: 100%; } }
+.sgc-intro.is-static { display: grid !important; }
+.sgc-intro.is-static .sgc-loop-draw { stroke-dashoffset: 0 !important; }
+.sgc-intro.is-static .sgc-ibar i { width: 100% !important; }
+.sgc-iskip { font-family: var(--mono); font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink3); opacity: 0; animation: fadeUp 400ms ease 900ms forwards; }
+
+/* ============================ responsive ============================ */
+@media (max-width: 1000px) {
+  .sgc-grid { grid-template-columns: minmax(0, 1fr); }
   .sgc-rulegrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sgc-mode { margin-left: 0; order: 3; }
-  .sgc-status { margin-left: auto; }
-  .sgc-row { grid-template-columns: 52px minmax(0, 1fr) 42px; }
+}
+@media (max-width: 760px) {
+  .sg-page { padding: 26px 13px 46px; gap: 18px; }
+  .sg-about { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .sg-lede { font-size: 14px; }
+  .sgc { padding: 10px; gap: 10px; border-radius: 16px; }
+  .sgc-top { gap: 8px; row-gap: 8px; }
+  .sgc-mode { order: 4; font-size: 8px; padding: 4px 8px; }
+  .sgc-status { margin-left: 0; order: 3; width: 100%; justify-content: space-between; }
+  .sgc-clock { font-size: 13px; }
+  .sgc-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .sgc-mlabel { min-height: 22px; }
+  .sgc-metric:last-child { grid-column: 1 / -1; }
+  .sgc-mval { font-size: 19px; }
+  .sgc-hint { max-width: 54%; }
+  .sgc-row { grid-template-columns: 50px minmax(0, 1fr) 42px; }
   .sgc-proto { display: none; }
-  .sgc-step { font-size: 8.5px; }
+  .sgc-hud-tr { display: none; }
+  .sgc-hud-bl { display: none; }
+  .sgc-hud { font-size: 8px; letter-spacing: 0.1em; }
+  .sgc-hud-title { font-size: 10.5px; }
+  .sgc-legend { gap: 9px; font-size: 8px; }
+  .sgc-flow { gap: 4px; }
+  .sgc-step { font-size: 7.5px; letter-spacing: 0.06em; }
 }
 @media (max-width: 430px) {
   .sgc-row {
     grid-template-columns: 1fr auto;
     grid-template-areas: "t v" "flow flow";
-    row-gap: 0;
-    padding: 3px 4px;
-    border-bottom: 1px solid rgba(27, 45, 71, 0.5);
+    row-gap: 0; padding: 3px 4px;
+    border-bottom: 1px solid rgba(22, 37, 60, 0.55);
   }
   .sgc-t { grid-area: t; }
   .sgc-v { grid-area: v; }
-  .sgc-flow { grid-area: flow; white-space: normal; overflow: visible; }
-}
-@media (max-width: 420px) {
-  .sgc-brandtxt b { font-size: 11.5px; }
-  .sgc-nlabel { font-size: 9.5px; }
-  .sgc-mval { font-size: 16px; }
+  .sgc-flowc { grid-area: flow; white-space: normal; overflow: visible; }
   .sgc-rulegrid { grid-template-columns: minmax(0, 1fr); }
   .sgc-rcond { min-height: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sgc-dot { display: none; }
+  .sgc-mval { font-size: 18px; }
+  .sgc-brandtxt b { font-size: 11.5px; }
+  .sgc-hud-bl { bottom: 10px; left: 11px; }
+  .sgc-legend span { font-size: 7.5px; }
+  .sgc-fwrule { font-size: 9.5px; }
+  .sgc-termbar { font-size: 8px; }
 }
 
+/* ============================ reduced motion ============================ */
+.sgc-map.is-mobile .sgc-link { display: none; }
+.sgc-map.is-mobile .sgc-edge-flow { display: none; }
+.sgc-map.is-mobile .nd-nlabel { font-size: 11px; }
+.sgc-map.is-mobile .nd-nsub { font-size: 8.5px; }
+.sgc-map.is-mobile .nd-tag { font-size: 7px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sgc *, .sgc *::before, .sgc *::after, .sg-page *, .sg-page *::before, .sg-page *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .sgc-stage-bg, .sgc-map { transform: none !important; }
+  .sgc-edge-flow { display: none; }
+  .sgc-scan, .sgc-flash { display: none; }
+  .sgc-trail { display: none; }
+  .sgc-dot { opacity: 0.9; }
+  .sgc-intro { display: none; }
+  .sgc-approval, .sgc-tgmsg, .sgc-row { animation: none !important; }
+  .nd.is-compromised .nd-card { animation: none !important; }
+  .nd.is-compromised .nd-glitch { display: none; }
+  .nd.is-target .nd-ring, .nd.is-blocked .nd-ring, .nd.is-compromised .nd-ring { animation: none !important; opacity: 0.75; }
+  .sgc-livedot { animation: none !important; }
+  .sgc-step.is-active .sgc-stepdot { animation: none !important; }
+}
+
+/* ============================ v2: modes, workflow, investigation ============================ */
+.sgc-tabs { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: rgba(6, 12, 22, 0.8); }
+.sgc-tab {
+  font-family: var(--mono); font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase;
+  padding: 6px 11px; border-radius: 6px; border: 0; background: transparent; color: var(--ink3);
+  cursor: pointer; white-space: nowrap; transition: color 160ms ease, background 160ms ease;
+}
+.sgc-tab:hover { color: var(--ink); }
+.sgc-tab.is-on { color: #04121d; background: linear-gradient(180deg, var(--cyan), #2ec7da); font-weight: 700; box-shadow: 0 0 20px -6px var(--cyan); }
+.sgc-view[hidden], .sgc-metrics[hidden], .sgc-legend[hidden], .sgc-wf[hidden] { display: none !important; }
+
+/* device states on the map */
+.nd.is-down .nd-card { stroke: var(--red); fill: #1b0a12; stroke-dasharray: 5 4; animation: downPulse 2.4s ease-in-out infinite; }
+.nd.is-down .nd-top { stroke: rgba(255, 77, 106, 0.55); }
+.nd.is-down .nd-nlabel { fill: #ff9aa8; }
+.nd.is-down .nd-nsub { fill: #c4737f; }
+.nd.is-down .nd-ring { stroke: var(--red); opacity: 1; animation: ringPulse 1.5s ease-out infinite; }
+.nd.is-down .nd-tag { fill: var(--red); opacity: 1; }
+.nd.is-degraded .nd-card { stroke: #b8863b; fill: #1d1608; }
+.nd.is-degraded .nd-top { stroke: rgba(255, 180, 84, 0.8); }
+.nd.is-degraded .nd-tag { fill: var(--amber); opacity: 1; }
+.nd.is-quarantined .nd-card { stroke: #7d5cc6; fill: #150f22; }
+.nd.is-quarantined .nd-top { stroke: rgba(150, 120, 235, 0.85); }
+.nd.is-quarantined .nd-tag { fill: #a98cf0; opacity: 1; }
+.nd.is-probing .nd-card { stroke: var(--cyan); }
+.nd.is-probing .nd-ring { stroke: var(--cyan); opacity: 1; animation: ringPulse 900ms ease-out infinite; }
+.nd.is-chain .nd-ring { stroke: #fff; opacity: 1; animation: ringPulse 1.1s ease-out infinite; }
+.nd.is-chain .nd-card { stroke: #fff; }
+@keyframes downPulse { 0%, 100% { fill: #1b0a12; } 50% { fill: #2a0d18; } }
+.sgc-stage[data-mode="investigate"] { cursor: default; }
+
+/* workflow strip */
+.sgc-wf { padding: 11px 12px 12px; }
+.sgc-wf-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 9px; flex-wrap: wrap; }
+.sgc-wf-name { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; color: var(--ink2); }
+.sgc-wf-name b { color: var(--cyan); font-weight: 600; }
+.sgc-wf-now { font-family: var(--mono); font-size: 9px; letter-spacing: 0.06em; color: var(--amber); text-align: right; }
+.sgc-wf-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; }
+.sgc-wf-node {
+  position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0;
+  padding: 7px 6px 8px; border-radius: 7px; border: 1px solid var(--line);
+  background: rgba(8, 15, 26, 0.85); transition: border-color 220ms ease, background 220ms ease, box-shadow 220ms ease;
+}
+.sgc-wf-node::after {
+  content: ""; position: absolute; left: 50%; top: 13px; width: calc(100% + 5px); height: 1px;
+  background: rgba(34, 64, 95, 0.9); z-index: 0; pointer-events: none;
+}
+.sgc-wf-node:last-child::after { display: none; }
+.sgc-wf-dot {
+  position: relative; z-index: 1; width: 7px; height: 7px; border-radius: 50%;
+  border: 1px solid var(--line2); background: #060c16; align-self: center;
+  transition: background 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+.sgc-wf-idx { position: absolute; top: 5px; right: 5px; font-family: var(--mono); font-size: 7px; color: #2f4763; }
+.sgc-wf-type { font-family: var(--mono); font-size: 6.5px; letter-spacing: 0.04em; color: #33506f; text-align: center; line-height: 1.2; word-break: break-word; }
+.sgc-wf-lbl { font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.06em; color: var(--ink3); text-align: center; line-height: 1.25; word-break: break-word; }
+.sgc-wf-node.is-run { border-color: rgba(255, 180, 84, 0.7); background: rgba(255, 180, 84, 0.08); box-shadow: 0 0 26px -10px rgba(255, 180, 84, 0.95); }
+.sgc-wf-node.is-run .sgc-wf-dot { background: var(--amber); border-color: var(--amber); box-shadow: 0 0 0 4px rgba(255, 180, 84, 0.18), 0 0 14px var(--amber); animation: stepPulse 1s ease-in-out infinite; }
+.sgc-wf-node.is-run .sgc-wf-lbl { color: var(--amber); }
+.sgc-wf-node.is-done { border-color: rgba(63, 227, 245, 0.4); background: rgba(63, 227, 245, 0.05); }
+.sgc-wf-node.is-done .sgc-wf-dot { background: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 10px rgba(63, 227, 245, 0.7); }
+.sgc-wf-node.is-done .sgc-wf-lbl { color: var(--ink2); }
+.sgc-wf-node.is-skip { opacity: 0.45; }
+.sgc-wf-bar { height: 2px; background: rgba(34, 64, 95, 0.7); border-radius: 2px; margin-top: 9px; overflow: hidden; }
+.sgc-wf-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--cyan), #9df6ff); box-shadow: 0 0 10px var(--cyan); transition: width 420ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* investigation panels */
+.sgc-invgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.sgc-note { margin: 8px 0 0; font-size: 10px; line-height: 1.5; color: var(--ink3); }
+.sgc-comp { font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.08em; color: var(--cyan); border: 1px solid rgba(63, 227, 245, 0.3); border-radius: 4px; padding: 2px 6px; white-space: nowrap; }
+
+/* discovery */
+.sgc-dgrid { display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow-y: auto; }
+.sgc-drow {
+  display: grid; grid-template-columns: 92px minmax(0, 1fr) 84px; gap: 8px; align-items: center;
+  padding: 5px 6px; border-radius: 5px; font-family: var(--mono); font-size: 10px;
+  border: 1px solid transparent; animation: rowIn 240ms ease-out 1;
+}
+.sgc-drow:nth-child(odd) { background: rgba(255, 255, 255, 0.02); }
+.sgc-drow.is-down { background: rgba(255, 77, 106, 0.08); border-color: rgba(255, 77, 106, 0.3); }
+.sgc-drow.is-degraded { background: rgba(255, 180, 84, 0.06); border-color: rgba(255, 180, 84, 0.25); }
+.sgc-drow.is-quarantined { background: rgba(150, 120, 235, 0.08); border-color: rgba(150, 120, 235, 0.3); }
+.sgc-dname { color: var(--ink); font-weight: 600; }
+.sgc-dmeta { color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sgc-dmeta b { color: var(--ink2); font-weight: 400; }
+.sgc-dstat { text-align: right; font-size: 8.5px; letter-spacing: 0.1em; color: var(--ink3); }
+.sgc-dstat.is-up { color: var(--green); }
+.sgc-dstat.is-down { color: var(--red); }
+.sgc-dstat.is-degraded { color: var(--amber); }
+.sgc-dstat.is-quarantined { color: #a98cf0; }
+
+/* flows */
+.sgc-ftable { display: flex; flex-direction: column; gap: 2px; }
+.sgc-frow {
+  display: grid; grid-template-columns: minmax(0, 1fr) 60px 58px; gap: 8px; align-items: center;
+  padding: 5px 6px; border-radius: 5px; font-family: var(--mono); font-size: 10px;
+  animation: rowIn 240ms ease-out 1;
+}
+.sgc-frow:nth-child(odd) { background: rgba(255, 255, 255, 0.02); }
+.sgc-fwho { color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sgc-fwho b { color: var(--ink); font-weight: 600; }
+.sgc-fwho i { color: var(--ink3); font-style: normal; }
+.sgc-fbar { height: 4px; background: rgba(34, 64, 95, 0.6); border-radius: 2px; overflow: hidden; }
+.sgc-fbar i { display: block; height: 100%; background: var(--cyan); opacity: 0.75; }
+.sgc-fvol { text-align: right; color: var(--ink2); font-size: 9.5px; }
+.sgc-frow.is-bad { background: rgba(255, 77, 106, 0.09); box-shadow: inset 2px 0 0 var(--red); }
+.sgc-frow.is-bad .sgc-fbar i { background: var(--red); opacity: 0.9; }
+.sgc-frow.is-bad .sgc-fvol { color: var(--red); }
+.sgc-frow.is-bad .sgc-fwho b { color: #ffd7dd; }
+.sgc-fbad { font-family: var(--mono); font-size: 8px; letter-spacing: 0.1em; color: var(--red); }
+.sgc-spark { display: flex; align-items: flex-end; gap: 2px; height: 44px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.sgc-spark span { flex: 1; background: rgba(63, 227, 245, 0.35); border-radius: 1px 1px 0 0; min-height: 2px; transition: height 300ms ease, background 300ms ease; }
+.sgc-spark span.is-bad { background: var(--red); box-shadow: 0 0 10px rgba(255, 77, 106, 0.6); }
+.sgc-spark-cap { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 8px; color: var(--ink3); letter-spacing: 0.1em; margin-top: 4px; }
+
+/* forensics */
+.sgc-pkts { display: flex; flex-direction: column; gap: 1px; max-height: 200px; overflow-y: auto; font-family: var(--mono); font-size: 9.5px; }
+.sgc-pkt { display: grid; grid-template-columns: 62px 74px minmax(0, 1fr); gap: 7px; padding: 3px 5px; border-radius: 3px; color: var(--ink2); animation: rowIn 220ms ease-out 1; }
+.sgc-pkt:nth-child(odd) { background: rgba(255, 255, 255, 0.02); }
+.sgc-pkt .sgc-pt { color: var(--ink3); }
+.sgc-pkt .sgc-pd { color: var(--cyan); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sgc-pkt .sgc-px { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sgc-pkt.is-last { color: #ffd7dd; }
+.sgc-pkt.is-last .sgc-pd { color: var(--red); }
+.sgc-deltas { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.sgc-deltas li { font-size: 10.5px; color: var(--ink2); line-height: 1.45; padding-left: 12px; position: relative; }
+.sgc-deltas li::before { content: ""; position: absolute; left: 0; top: 6px; width: 4px; height: 4px; border-radius: 50%; background: var(--amber); }
+.sgc-deltas b { color: var(--ink); font-weight: 600; }
+
+/* root cause chain */
+.sgc-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 11px; }
+.sgc-chain-step {
+  font-family: var(--mono); font-size: 9px; letter-spacing: 0.04em; color: var(--ink);
+  border: 1px solid rgba(255, 77, 106, 0.4); background: rgba(255, 77, 106, 0.07);
+  border-radius: 5px; padding: 5px 8px; animation: stepPop 360ms cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+.sgc-chain-step b { color: var(--red); }
+.sgc-chain-step.is-ok { border-color: rgba(63, 227, 245, 0.4); background: rgba(63, 227, 245, 0.06); }
+.sgc-chain-step.is-ok b { color: var(--cyan); }
+.sgc-chain-arrow { color: #2f4763; font-family: var(--mono); font-size: 10px; }
+.sgc-rc-name { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; margin-bottom: 6px; }
+.sgc-rc-name b { font-size: 15px; font-weight: 600; color: #fff; }
+.sgc-rc-name span { font-family: var(--mono); font-size: 9.5px; color: var(--ink3); }
+.sgc-rc-score { margin-left: auto; font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em; color: var(--amber); border: 1px solid rgba(255, 180, 84, 0.4); border-radius: 4px; padding: 2px 7px; }
+.sgc-evidence { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.sgc-evidence li { font-size: 10.5px; line-height: 1.45; color: var(--ink2); padding-left: 14px; position: relative; }
+.sgc-evidence li::before { content: "›"; position: absolute; left: 2px; top: -1px; color: var(--cyan); }
+.sgc-hosts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.sgc-host { font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.06em; padding: 3px 7px; border-radius: 4px; border: 1px solid var(--line2); color: var(--ink2); }
+.sgc-host.is-down { color: var(--red); border-color: rgba(255, 77, 106, 0.5); }
+.sgc-host.is-degraded { color: var(--amber); border-color: rgba(255, 180, 84, 0.45); }
+.sgc-host.is-quarantined { color: #a98cf0; border-color: rgba(150, 120, 235, 0.5); }
+
+/* decision */
+.sgc-dec { border: 1px solid rgba(255, 180, 84, 0.4); background: linear-gradient(180deg, rgba(255, 180, 84, 0.09), rgba(255, 180, 84, 0.02)); border-radius: 13px; padding: 13px; }
+.sgc-dec-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.sgc-dec-title { margin: 0; font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--amber); }
+.sgc-dec-rec { margin: 0 0 11px; font-size: 12.5px; line-height: 1.55; color: var(--ink); }
+.sgc-dec-rec b { color: #fff; }
+.sgc-dec-btns { display: flex; gap: 9px; flex-wrap: wrap; }
+.sgc-dec-out { margin: 11px 0 0; font-family: var(--mono); font-size: 10px; line-height: 1.6; color: var(--ink2); }
+.sgc-dec-out b { color: var(--cyan); }
+.sgc-dec-out .is-red { color: var(--red); }
+.sgc-dec.is-done { border-color: rgba(63, 227, 245, 0.4); background: linear-gradient(180deg, rgba(63, 227, 245, 0.07), rgba(63, 227, 245, 0.02)); }
+
+@media (max-width: 1000px) {
+  .sgc-invgrid { grid-template-columns: minmax(0, 1fr); }
+  .sgc-wf-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .sgc-wf-node:nth-child(6)::after { display: none; }
+}
+@media (max-width: 760px) {
+  .sgc-tabs { order: 5; width: 100%; }
+  .sgc-tab { flex: 1; text-align: center; padding: 7px 8px; }
+  .sgc-wf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .sgc-wf-node:nth-child(4n)::after { display: none; }
+  .sgc-wf-lbl { font-size: 7px; }
+  .sgc-drow { grid-template-columns: 78px minmax(0, 1fr) 70px; font-size: 9px; }
+  .sgc-frow { grid-template-columns: minmax(0, 1fr) 50px 40px; font-size: 9px; }
+  .sgc-pkt { grid-template-columns: 52px 60px minmax(0, 1fr); font-size: 9px; }
+  .sgc-dec-btns .sgc-btn { flex: 1; }
+}
+@media (max-width: 430px) {
+  .sgc-wf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sgc-wf-node:nth-child(3n)::after { display: none; }
+  .sgc-drow { grid-template-columns: 70px minmax(0, 1fr) 58px; }
+  .sgc-dmeta { font-size: 8.5px; }
+  .sgc-rc-score { margin-left: 0; }
+}
 </style>
 </head>
 <body>
@@ -281,73 +870,90 @@ body {
   <header class="sg-hero">
     <p class="sg-kicker">Capstone project · SmartGuard</p>
     <h1>SmartGuard Threat Console</h1>
-    <p class="sg-lede">Pick an attack and watch the response run: the detection rule that fires, the Telegram alert, the firewall block, and the recovery that waits for a human to approve it.</p>
+    <p class="sg-lede">A device goes dark. SmartGuard's own n8n workflow takes it from there: sweep the VLAN, analyse the flows, read the dead device's last packets, name the likely cause, and stop for a human before it contains anything.</p>
     <p class="sg-note">This is a simulation of the SmartGuard logic running on synthetic traffic. It is not a recording of a real network or a real attack, and no live system is touched. The drop from about 5 minutes to under 20 seconds is the project author's own estimate, not a measured benchmark.</p>
   </header>
   <div id="console"></div>
   <section class="sg-about">
     <div>
       <h2>What runs here</h2>
-      <p>Four rules are evaluated against every synthetic packet: port sweep, SSH brute force, lateral movement and a service flood. The counters, timings and log lines are computed from the event stream, not scripted.</p>
+      <p>The n8n workflow <b>device-offline-investigation</b>: a schedule trigger, a reachability check, tshark reading the VLAN, a Code node aggregating flows and ranking candidates, a Switch on the abnormal flow, Telegram, a Wait for the human, then SSH for the iptables rule and the ESP32 relay as the last resort.</p>
     </div>
     <div>
       <h2>What is simulated</h2>
-      <p>The traffic, the site's power readings and the clock. The rule logic, the iptables block and the Telegram message shape follow the project design: detect, alert, block, then let an admin approve recovery.</p>
+      <p>The incident, the traffic, the site's power readings and the clock. Every count, volume, delta and score on the page is computed from that synthetic capture. The rule logic, the iptables block and the Telegram message shape follow the project design.</p>
     </div>
     <div>
       <h2>Built from</h2>
-      <p>An ESP32 voltage and current monitor with an LCD, relay and dashboard, plus an n8n response layer on GNS3 using tshark and iptables. The detection-and-response part is what this console plays out.</p>
+      <p>An ESP32 voltage and current monitor with an LCD, relay and dashboard, plus an n8n response layer on GNS3 using tshark and iptables. Four attack drills from the same console exercise the detection rules directly.</p>
     </div>
   </section>
   <p class="sg-foot">SmartGuard Threat Console · single-file build, no network calls, no backend. Open it from anywhere.</p>
 </main>
+
 <script type="module">
-/* SmartGuard Threat Console — simulation core.
+/* SmartGuard Threat Console, simulation core.
    Framework-agnostic: mountConsole(root) builds the whole console inside root.
    Everything runs on synthetic traffic generated in the browser. No network calls. */
 
+/* The VLAN: the site's devices, which is what SmartGuard watches. */
 export const NODES = {
-  internet: { cx: 210, cy: 44, w: 116, label: 'INTERNET', sub: 'edge uplink', kind: 'cloud' },
-  router:   { cx: 210, cy: 116, w: 116, label: 'EDGE ROUTER', sub: '192.168.10.1', kind: 'net' },
-  sw:       { cx: 210, cy: 178, w: 116, label: 'SWITCH SW1', sub: '10.0.10.0/24', kind: 'net' },
-  server:   { cx: 62,  cy: 276, w: 92,  label: 'SERVER', sub: '10.0.10.10', kind: 'host' },
-  admin:    { cx: 162, cy: 276, w: 92,  label: 'ADMIN PC', sub: '10.0.10.24', kind: 'host' },
-  esp32:    { cx: 262, cy: 276, w: 92,  label: 'ESP32 · POWER', sub: '10.0.10.50', kind: 'iot' },
-  sg:       { cx: 362, cy: 276, w: 92,  label: 'n8n · SMARTGUARD', sub: '10.0.10.5', kind: 'core' }
+  internet: { label: 'INTERNET', sub: 'uplink', kind: 'cloud', ip: '—', vendor: 'ISP', role: 'uplink', mac: '—', ports: '—', lat: 12, latBase: 12 },
+  router:   { label: 'EDGE ROUTER', sub: '192.168.10.1', kind: 'net', ip: '192.168.10.1', vendor: 'MikroTik', role: 'gateway + firewall', mac: '48:8f:5a:11:0c:02', ports: '22, 443, 8291', lat: 1, latBase: 1 },
+  sw:       { label: 'SWITCH SW1', sub: '10.0.10.2', kind: 'net', ip: '10.0.10.2', vendor: 'TP-Link', role: 'L2 access switch', mac: '3c:84:6a:7d:20:11', ports: '—', lat: 1, latBase: 1 },
+  sg:       { label: 'SG-CORE', sub: '10.0.10.5', kind: 'core', ip: '10.0.10.5', vendor: 'generic x86', role: 'n8n · SmartGuard', mac: 'b4:2e:99:0a:5f:31', ports: '22, 5678', lat: 2, latBase: 2 },
+  server:   { label: 'SRV-01', sub: '10.0.10.10', kind: 'host', ip: '10.0.10.10', vendor: 'Dell', role: 'file + app server', mac: 'f8:bc:12:44:9a:07', ports: '22, 80, 443, 445', lat: 3, latBase: 3 },
+  nas:      { label: 'NAS-01', sub: '10.0.10.11', kind: 'host', ip: '10.0.10.11', vendor: 'Synology', role: 'backup storage', mac: '00:11:32:6b:1d:88', ports: '22, 445, 5000', lat: 214, latBase: 3 },
+  admin:    { label: 'WS-ADMIN', sub: '10.0.10.24', kind: 'host', ip: '10.0.10.24', vendor: 'HP', role: 'admin workstation', mac: 'a0:b1:c2:3d:4e:5f', ports: '—', lat: 3, latBase: 3 },
+  lab:      { label: 'WS-LAB', sub: '10.0.10.31', kind: 'host', ip: '10.0.10.31', vendor: 'Dell', role: 'lab workstation', mac: 'd4:be:d9:7a:12:c3', ports: '445', lat: 0, latBase: 3 },
+  ap:       { label: 'AP-02', sub: '10.0.10.40', kind: 'net', ip: '10.0.10.40', vendor: 'Ubiquiti', role: 'wifi access point', mac: '78:8a:20:91:3f:44', ports: '—', lat: 4, latBase: 4 },
+  esp32:    { label: 'ESP32-PWR', sub: '10.0.10.50', kind: 'iot', ip: '10.0.10.50', vendor: 'Espressif', role: 'power monitor + relay', mac: '24:6f:28:ae:71:09', ports: '1883', lat: 6, latBase: 6 },
+  cam:      { label: 'CAM-04', sub: '10.0.10.62', kind: 'iot', ip: '10.0.10.62', vendor: 'Hikvision', role: 'ip camera', mac: '44:19:b6:2c:88:5a', ports: '80, 554', lat: 5, latBase: 5 },
+  prn:      { label: 'PRN-01', sub: '10.0.10.70', kind: 'iot', ip: '10.0.10.70', vendor: 'Brother', role: 'printer', mac: '30:05:5c:1a:77:e2', ports: '631', lat: 8, latBase: 8 }
 };
 
 const GEO = {
   desktop: {
-    viewBox: '0 0 420 330',
+    viewBox: '0 0 1400 760',
     nodes: {
-      internet: { cx: 210, cy: 44, w: 116 },
-      router: { cx: 210, cy: 116, w: 116 },
-      sw: { cx: 210, cy: 178, w: 116 },
-      server: { cx: 62, cy: 276, w: 92 },
-      admin: { cx: 162, cy: 276, w: 92 },
-      esp32: { cx: 262, cy: 276, w: 92 },
-      sg: { cx: 362, cy: 276, w: 92 }
+      internet: { cx: 700, cy: 90,  w: 230, h: 84 },
+      router:   { cx: 700, cy: 222, w: 230, h: 84 },
+      sw:       { cx: 700, cy: 400, w: 220, h: 92 },
+      server:   { cx: 300, cy: 250, w: 200, h: 86 },
+      nas:      { cx: 300, cy: 400, w: 200, h: 86 },
+      admin:    { cx: 300, cy: 550, w: 200, h: 86 },
+      lab:      { cx: 1100, cy: 250, w: 200, h: 86 },
+      ap:       { cx: 1100, cy: 400, w: 200, h: 86 },
+      cam:      { cx: 1100, cy: 550, w: 200, h: 86 },
+      sg:       { cx: 700, cy: 560, w: 200, h: 86 },
+      esp32:    { cx: 450, cy: 660, w: 190, h: 80 },
+      prn:      { cx: 950, cy: 660, w: 190, h: 80 }
     }
   },
   mobile: {
-    viewBox: '0 0 280 414',
+    viewBox: '0 0 380 392',
     nodes: {
-      internet: { cx: 140, cy: 42, w: 136 },
-      router: { cx: 140, cy: 114, w: 136 },
-      sw: { cx: 140, cy: 186, w: 136 },
-      server: { cx: 72, cy: 292, w: 124 },
-      admin: { cx: 208, cy: 292, w: 124 },
-      esp32: { cx: 72, cy: 372, w: 124 },
-      sg: { cx: 208, cy: 372, w: 124 }
+      internet: { cx: 68,  cy: 74,  w: 116, h: 56 },
+      router:   { cx: 190, cy: 74,  w: 116, h: 56 },
+      sw:       { cx: 312, cy: 74,  w: 116, h: 56 },
+      server:   { cx: 68,  cy: 164, w: 116, h: 56 },
+      nas:      { cx: 190, cy: 164, w: 116, h: 56 },
+      admin:    { cx: 312, cy: 164, w: 116, h: 56 },
+      lab:      { cx: 68,  cy: 254, w: 116, h: 56 },
+      ap:       { cx: 190, cy: 254, w: 116, h: 56 },
+      cam:      { cx: 312, cy: 254, w: 116, h: 56 },
+      esp32:    { cx: 68,  cy: 344, w: 116, h: 56 },
+      prn:      { cx: 190, cy: 344, w: 116, h: 56 },
+      sg:       { cx: 312, cy: 344, w: 116, h: 56 }
     }
   }
 };
 
-const IP = { server: '10.0.10.10', admin: '10.0.10.24', esp32: '10.0.10.50', sg: '10.0.10.5' };
-const HOSTNAME = { server: 'SRV-01', admin: 'WS-ADMIN', esp32: 'ESP32-PWR', sg: 'SG-CORE' };
+const IP = { server: '10.0.10.10', admin: '10.0.10.24', esp32: '10.0.10.50', sg: '10.0.10.5', nas: '10.0.10.11', lab: '10.0.10.31', ap: '10.0.10.40', cam: '10.0.10.62', prn: '10.0.10.70' };
+const HOSTNAME = { server: 'SRV-01', admin: 'WS-ADMIN', esp32: 'ESP32-PWR', sg: 'SG-CORE', nas: 'NAS-01', lab: 'WS-LAB', ap: 'AP-02', cam: 'CAM-04', prn: 'PRN-01' };
 
 /* Route between two nodes: everything hangs off the switch, the switch off the router. */
-const PARENT = { internet: null, router: 'internet', sw: 'router', server: 'sw', admin: 'sw', esp32: 'sw', sg: 'sw' };
+const PARENT = { internet: null, router: 'internet', sw: 'router', server: 'sw', admin: 'sw', esp32: 'sw', sg: 'sw', nas: 'sw', lab: 'sw', ap: 'sw', cam: 'sw', prn: 'sw' };
 function pathUp(id) {
   const out = [];
   let c = id;
@@ -365,6 +971,84 @@ function route(a, b) {
   const down = pb.slice(0, pb.indexOf(lca)).reverse();
   return pts.concat(down);
 }
+
+/* Cable bend per edge, as a fraction of the edge length (signed). */
+const BEND = {
+  'internet|router': 0,
+  'router|sw': 0,
+  'sw|server': -0.05,
+  'sw|nas': 0,
+  'sw|admin': 0.05,
+  'sw|lab': -0.05,
+  'sw|ap': 0,
+  'sw|cam': 0.05,
+  'sw|sg': 0,
+  'sw|esp32': 0,
+  'sw|prn': 0
+};
+const EDGES = [['internet', 'router'], ['router', 'sw'], ['sw', 'server'], ['sw', 'nas'], ['sw', 'admin'], ['sw', 'lab'], ['sw', 'ap'], ['sw', 'cam'], ['sw', 'sg'], ['sw', 'esp32'], ['sw', 'prn']];
+
+/* ---- the n8n workflow that does the work, in order ---- */
+const WORKFLOW = [
+  { type: 'Schedule Trigger', label: 'SCHEDULE', detail: 'every 30 s · heartbeat', out: 'trigger' },
+  { type: 'Execute Command', label: 'PING', detail: 'ping -c1 across the VLAN', out: '12 hosts, 1 silent' },
+  { type: 'Switch', label: 'IF OFFLINE', detail: 'SRV-01 answers?', out: 'false → branch taken' },
+  { type: 'Execute Command', label: 'TSHARK', detail: 'read the VLAN', out: 'discovery sweep' },
+  { type: 'Code', label: 'FLOWS', detail: 'aggregate + baseline', out: '14 flows' },
+  { type: 'Execute Command', label: 'TSHARK', detail: 'last packets of SRV-01', out: 'forensics' },
+  { type: 'Switch', label: 'IF ABNORMAL', detail: 'flow over baseline?', out: 'true → branch taken' },
+  { type: 'Code', label: 'RANK', detail: 'score candidates', out: '1 candidate' },
+  { type: 'Telegram', label: 'TELEGRAM', detail: 'alert the admin', out: 'sent' },
+  { type: 'Wait', label: 'WAIT', detail: 'hold for approval', out: 'waiting' },
+  { type: 'Execute Command', label: 'SSH', detail: 'iptables -I DROP', out: 'pending' },
+  { type: 'ESP32 relay', label: 'RELAY', detail: 'physical cut, last resort', out: 'armed' }
+];
+
+/* ---- the incident: one scripted scenario, analysed from its own data ---- */
+const INCIDENT = {
+  base: 12 * 3600 + 40 * 60,      /* 12:40:00 wall clock, in seconds */
+  deadAt: 67000,                  /* SRV-01 goes quiet */
+  burstStart: 29000,
+  quarantineAt: 69000,
+  dead: 'server',
+  baselineWindow: '24 h',
+  peers: 6,
+  esp32DropW: 38,
+  /* every flow tshark saw in the capture window, with its baseline for that pair */
+  flows: [
+    { a: 'lab', b: 'server', to: 'server', port: 445, proto: 'SMB', bytes: 1940000000, base: 4000000, t0: 29000, t1: 67000 },
+    { a: 'cam', b: 'nas', to: 'nas', port: 554, proto: 'RTSP', bytes: 910000000, base: 880000000, t0: 0, t1: 70000 },
+    { a: 'nas', b: 'server', to: 'server', port: 445, proto: 'SMB', bytes: 340000000, base: 320000000, t0: 0, t1: 70000 },
+    { a: 'server', b: 'lab', to: 'lab', port: 49152, proto: 'TCP', bytes: 41000000, base: 2000000, t0: 29000, t1: 67000 },
+    { a: 'admin', b: 'server', to: 'server', port: 445, proto: 'SMB', bytes: 12000000, base: 11000000, t0: 0, t1: 70000 },
+    { a: 'lab', b: 'ext2', to: 'ext2', port: 443, proto: 'TLS', bytes: 8400000, base: 0, t0: 20000, t1: 66000 },
+    { a: 'server', b: 'ext1', to: 'ext1', port: 443, proto: 'TLS', bytes: 6200000, base: 0, t0: 65500, t1: 66400 },
+    { a: 'ap', b: 'router', to: 'router', port: 53, proto: 'DNS', bytes: 5200000, base: 5000000, t0: 0, t1: 70000 },
+    { a: 'admin', b: 'server', to: 'server', port: 443, proto: 'HTTPS', bytes: 3100000, base: 2900000, t0: 0, t1: 70000 },
+    { a: 'prn', b: 'server', to: 'server', port: 631, proto: 'IPP', bytes: 2200000, base: 2100000, t0: 0, t1: 70000 },
+    { a: 'esp32', b: 'sg', to: 'sg', port: 1883, proto: 'MQTT', bytes: 1300000, base: 1200000, t0: 0, t1: 70000 },
+    { a: 'sg', b: 'server', to: 'server', port: 22, proto: 'SSH', bytes: 310000, base: 290000, t0: 0, t1: 70000 },
+    { a: 'nas', b: 'sg', to: 'sg', port: 1883, proto: 'MQTT', bytes: 94000, base: 90000, t0: 0, t1: 70000 },
+    { a: 'admin', b: 'sg', to: 'sg', port: 5678, proto: 'HTTP', bytes: 62000, base: 60000, t0: 0, t1: 70000 }
+  ],
+  externals: { ext1: '203.0.113.90', ext2: '192.0.2.77' },
+  /* SRV-01's last packets, ms relative to deadAt */
+  packets: [
+    { dt: -3400, dir: 'in', who: 'WS-LAB:445', proto: 'SMB2', what: 'WRITE 4.2 MB' },
+    { dt: -2800, dir: 'out', who: 'WS-LAB:49152', proto: 'SMB2', what: 'WRITE 1.4 MB' },
+    { dt: -2100, dir: 'in', who: 'WS-LAB:445', proto: 'SMB2', what: 'WRITE 4.6 MB' },
+    { dt: -1500, dir: 'out', who: '203.0.113.90:443', proto: 'TLS', what: 'handshake + 6.2 MB up' },
+    { dt: -900, dir: 'out', who: 'WS-LAB:49152', proto: 'SMB2', what: 'STATUS_BUFFER_OVERFLOW' },
+    { dt: -620, dir: 'out', who: 'broadcast', proto: 'TCP', what: 'RST to 6 peers' },
+    { dt: -180, dir: 'out', who: 'broadcast', proto: 'ARP', what: 'reply (last packet seen)' }
+  ],
+  /* aggregate MB/s across the VLAN, one sample every 5 s from 12:40:00 */
+  series: [0.8, 0.9, 0.7, 1.1, 0.9, 1.2, 0.8, 0.7, 0.9, 48.2, 51.4, 46.9, 12.3, 0.4],
+  seriesStep: 5000,
+  silenceS: 4.0,
+  packetsAfterDrop: 6,
+  relayDelay: 4000
+};
 
 /* ---- detection rules: each is evaluated on the real event stream ---- */
 const RULES = [
@@ -470,6 +1154,7 @@ const SCENARIOS = [
   { id: 'flood', n: 4, name: 'Service flood', rule: 'FLOOD-01', blurb: 'A SYN flood against the server\u2019s HTTPS port.', src: '192.0.2.201', gen: floodEvents }
 ];
 
+
 /* ============================ console build ============================ */
 
 export function mountConsole(root, options) {
@@ -480,123 +1165,317 @@ export function mountConsole(root, options) {
     if (text != null) n.textContent = text;
     return n;
   };
-
-  /* ---------- topology svg ---------- */
   const svgNS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(svgNS, 'svg');
-  svg.setAttribute('viewBox', '0 0 420 330');
-  svg.setAttribute('class', 'sgc-svg');
-  svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'Office network: internet uplink to edge router, switch, then server, admin PC, ESP32 power monitor and the n8n SmartGuard host');
+  const mk = (tag, attrs) => {
+    const n = document.createElementNS(svgNS, tag);
+    if (attrs) for (const k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  };
+  const reducedMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let REDUCED = !!(reducedMQ && reducedMQ.matches);
+  if (reducedMQ && reducedMQ.addEventListener) reducedMQ.addEventListener('change', (e) => { REDUCED = e.matches; });
+
+  /* ---------- svg: defs, edges, nodes ---------- */
+  const svg = mk('svg', {
+    class: 'sgc-map',
+    viewBox: GEO.desktop.viewBox,
+    preserveAspectRatio: 'xMidYMid meet',
+    role: 'img',
+    'aria-label': 'The site VLAN: internet uplink to the edge router, the access switch, and the server, NAS, admin PC, lab PC, access point, camera, printer, ESP32 power monitor and the n8n SmartGuard host'
+  });
+  const defs = mk('defs');
+  defs.innerHTML =
+    '<linearGradient id="ndFill" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="#0e1d31"/><stop offset="100%" stop-color="#071120"/>' +
+    '</linearGradient>';
+  svg.appendChild(defs);
+
+  const gEdges = mk('g');
+  const gFlow = mk('g');
+  const gDots = mk('g');
+  const gNodes = mk('g');
+  svg.appendChild(gEdges);
+  svg.appendChild(gFlow);
+  svg.appendChild(gDots);
+  svg.appendChild(gNodes);
 
   const edgeEls = [];
-  const gEdges = document.createElementNS(svgNS, 'g');
-  [['internet', 'router'], ['router', 'sw'], ['sw', 'server'], ['sw', 'admin'], ['sw', 'esp32'], ['sw', 'sg']].forEach(([a, b]) => {
-    const line = document.createElementNS(svgNS, 'line');
-    line.setAttribute('class', 'sgc-link');
+  EDGES.forEach(([a, b]) => {
+    const line = mk('path', { class: 'sgc-link' });
+    const flow = mk('path', { class: 'sgc-edge-flow' });
     gEdges.appendChild(line);
-    edgeEls.push({ el: line, a, b });
+    gFlow.appendChild(flow);
+    edgeEls.push({ el: line, flow, a, b, curve: null, live: 0 });
   });
-  svg.appendChild(gEdges);
-
-  const gDots = document.createElementNS(svgNS, 'g');
-  svg.appendChild(gDots);
 
   const POS = {};
   const nodeEls = {};
   Object.keys(NODES).forEach((id) => {
     const N = NODES[id];
-    const g = document.createElementNS(svgNS, 'g');
-    g.setAttribute('class', 'sgc-node sgc-node-' + N.kind);
-    g.setAttribute('data-node', id);
-    const rect = document.createElementNS(svgNS, 'rect');
-    rect.setAttribute('rx', 6);
-    rect.setAttribute('class', 'sgc-box');
-    g.appendChild(rect);
-    const label = document.createElementNS(svgNS, 'text');
-    label.setAttribute('class', 'sgc-nlabel');
+    const g = mk('g', { class: 'nd nd-kind-' + N.kind, 'data-node': id });
+    const scale = mk('g', { class: 'nd-scale' });
+    const shake = mk('g', { class: 'nd-shake' });
+    const glow = mk('rect', { class: 'nd-glow', rx: 15 });
+    const card = mk('rect', { class: 'nd-card', rx: 11 });
+    const top = mk('line', { class: 'nd-top' });
+    const label = mk('text', { class: 'nd-nlabel' });
     label.textContent = N.label;
-    g.appendChild(label);
-    const sub = document.createElementNS(svgNS, 'text');
-    sub.setAttribute('class', 'sgc-nsub');
+    const sub = mk('text', { class: 'nd-nsub' });
     sub.textContent = N.sub;
-    g.appendChild(sub);
-    svg.appendChild(g);
-    nodeEls[id] = { g, rect, label, sub };
+    const tag = mk('text', { class: 'nd-tag' });
+    const ring = mk('rect', { class: 'nd-ring', rx: 15 });
+    const glitch = mk('g', { class: 'nd-glitch' });
+    for (let i = 0; i < 3; i++) glitch.appendChild(mk('rect', { class: 'nd-g' + i, height: 2 + i }));
+    const hit = mk('circle', { class: 'nd-hit-ring', r: 30 });
+    shake.appendChild(glow);
+    shake.appendChild(card);
+    shake.appendChild(top);
+    shake.appendChild(label);
+    shake.appendChild(sub);
+    shake.appendChild(tag);
+    shake.appendChild(glitch);
+    shake.appendChild(hit);
+    shake.appendChild(ring);
+    scale.appendChild(shake);
+    g.appendChild(scale);
+    gNodes.appendChild(g);
+    nodeEls[id] = { g, card, top, label, sub, tag, ring, glow, glitch, hit };
   });
+
+  function curveFor(a, b) {
+    const A = POS[a], B = POS[b];
+    if (!A || !B) return null;
+    const dx = B.cx - A.cx, dy = B.cy - A.cy;
+    const len = Math.hypot(dx, dy) || 1;
+    const k = (BEND[a + '|' + b] != null ? BEND[a + '|' + b] : (BEND[b + '|' + a] != null ? -BEND[b + '|' + a] : 0));
+    const nx = -dy / len, ny = dx / len;
+    return { A, B, cx: (A.cx + B.cx) / 2 + nx * k * len, cy: (A.cy + B.cy) / 2 + ny * k * len };
+  }
+  function bez(c, t) {
+    const mt = 1 - t;
+    return {
+      x: mt * mt * c.A.cx + 2 * mt * t * c.cx + t * t * c.B.cx,
+      y: mt * mt * c.A.cy + 2 * mt * t * c.cy + t * t * c.B.cy
+    };
+  }
+  const pathD = (c) => 'M ' + c.A.cx + ' ' + c.A.cy + ' Q ' + c.cx.toFixed(1) + ' ' + c.cy.toFixed(1) + ' ' + c.B.cx + ' ' + c.B.cy;
 
   function layout(mode) {
     const G = GEO[mode] || GEO.desktop;
     svg.setAttribute('viewBox', G.viewBox);
+    svg.classList.toggle('is-mobile', mode === 'mobile');
     Object.keys(G.nodes).forEach((id) => {
       const p = G.nodes[id];
-      POS[id] = { cx: p.cx, cy: p.cy };
       const n = nodeEls[id];
-      n.rect.setAttribute('x', p.cx - p.w / 2);
-      n.rect.setAttribute('y', p.cy - 22);
-      n.rect.setAttribute('width', p.w);
-      n.rect.setAttribute('height', 44);
-      n.label.setAttribute('x', p.cx);
-      n.label.setAttribute('y', p.cy - 1);
-      n.sub.setAttribute('x', p.cx);
-      n.sub.setAttribute('y', p.cy + 13);
+      if (!n) return;
+      POS[id] = { cx: p.cx, cy: p.cy, w: p.w, h: p.h };
+      const x = p.cx - p.w / 2, y = p.cy - p.h / 2;
+      n.card.setAttribute('x', x); n.card.setAttribute('y', y);
+      n.card.setAttribute('width', p.w); n.card.setAttribute('height', p.h);
+      n.glow.setAttribute('x', x - 7); n.glow.setAttribute('y', y - 7);
+      n.glow.setAttribute('width', p.w + 14); n.glow.setAttribute('height', p.h + 14);
+      n.ring.setAttribute('x', x - 5); n.ring.setAttribute('y', y - 5);
+      n.ring.setAttribute('width', p.w + 10); n.ring.setAttribute('height', p.h + 10);
+      n.top.setAttribute('x1', x + 16); n.top.setAttribute('y1', y + 11);
+      n.top.setAttribute('x2', x + p.w - 16); n.top.setAttribute('y2', y + 11);
+      n.label.setAttribute('x', p.cx); n.label.setAttribute('y', p.cy - 2);
+      n.sub.setAttribute('x', p.cx); n.sub.setAttribute('y', p.cy + 16);
+      n.tag.setAttribute('x', p.cx); n.tag.setAttribute('y', y - 8);
+      n.hit.setAttribute('cx', p.cx); n.hit.setAttribute('cy', p.cy);
+      n.hit.setAttribute('r', Math.min(p.w, p.h) * 0.42);
+      const bars = n.glitch.children;
+      for (let i = 0; i < bars.length; i++) {
+        bars[i].setAttribute('x', x + 6);
+        bars[i].setAttribute('y', y + 12 + i * (p.h / 4));
+        bars[i].setAttribute('width', p.w - 12);
+        bars[i].setAttribute('fill', i % 2 ? 'rgba(63,227,245,0.55)' : 'rgba(255,77,106,0.6)');
+        bars[i].setAttribute('style', 'mix-blend-mode:screen');
+      }
     });
     edgeEls.forEach((e) => {
-      const A = POS[e.a], B = POS[e.b];
-      e.el.setAttribute('x1', A.cx); e.el.setAttribute('y1', A.cy);
-      e.el.setAttribute('x2', B.cx); e.el.setAttribute('y2', B.cy);
+      e.curve = curveFor(e.a, e.b);
+      if (!e.curve) return;
+      const d = pathD(e.curve);
+      e.el.setAttribute('d', d);
+      e.flow.setAttribute('d', d);
     });
   }
-  layout('desktop');
 
   /* ---------- skeleton ---------- */
   const wrap = el('div', 'sgc');
+  wrap.setAttribute('data-phase', 'idle');
+  wrap.setAttribute('data-mode', 'investigate');
+  wrap.setAttribute('data-progress', '0');
+
   const top = el('div', 'sgc-top');
   top.innerHTML =
     '<div class="sgc-brand"><span class="sgc-mark">SG</span><span class="sgc-brandtxt">SMARTGUARD<b>THREAT CONSOLE</b></span></div>' +
-    '<div class="sgc-mode"><span class="sgc-livedot"></span>SIMULATION · SYNTHETIC TRAFFIC</div>' +
-    '<div class="sgc-status"><span class="sgc-clock" data-ref="clock">00:00.0</span><span class="sgc-chip is-idle" data-ref="state">IDLE</span></div>';
+    '<div class="sgc-tabs" role="tablist">' +
+      '<button type="button" class="sgc-tab is-on" data-tab="investigate" role="tab" aria-selected="true">Investigation</button>' +
+      '<button type="button" class="sgc-tab" data-tab="drills" role="tab" aria-selected="false">Attack drills</button>' +
+    '</div>' +
+    '<div class="sgc-status"><span class="sgc-clock" data-ref="clock">00:00.0</span><span class="sgc-chip is-idle" data-ref="state">IDLE</span>' +
+    '<button type="button" class="sgc-snd" data-ref="snd" aria-pressed="false"><i></i>SOUND OFF</button></div>';
   wrap.appendChild(top);
 
-  const METRICS = [
+  const metricVals = {};
+  const metricEls = {};
+  const buildMetrics = (defs, mode) => {
+    const row = el('div', 'sgc-metrics is-' + mode);
+    defs.forEach(([id, label, val, scope]) => {
+      const t = el('div', 'sgc-metric');
+      t.appendChild(el('span', 'sgc-mlabel', label));
+      const v = el('span', 'sgc-mval', val);
+      v.setAttribute('data-ref', 'm-' + id);
+      t.appendChild(v);
+      t.appendChild(el('span', 'sgc-mscope', scope));
+      row.appendChild(t);
+      metricVals[id] = v;
+      metricEls[id] = t;
+    });
+    return row;
+  };
+  const invMetrics = buildMetrics([
+    ['devices', 'Devices seen', '0 / 12', 'this sweep'],
+    ['flows', 'Flows analysed', '0', 'capture'],
+    ['abnormal', 'Abnormal flows', '0', 'vs baseline'],
+    ['ttc', 'Time to root cause', '—', 'this run'],
+    ['affected', 'Affected hosts', '0', 'now']
+  ], 'inv');
+  const drillMetrics = buildMetrics([
     ['detect', 'Time to detect', '—', 'this run'],
     ['respond', 'Time to respond', '—', 'this run'],
     ['inspected', 'Packets inspected', '0', 'session'],
     ['dropped', 'Dropped at firewall', '0', 'session'],
     ['blocked', 'Blocked sources', '0', 'session']
-  ];
-  const metrics = el('div', 'sgc-metrics');
-  const metricVals = {};
-  METRICS.forEach(([id, label, val, scope]) => {
-    const t = el('div', 'sgc-metric');
-    t.appendChild(el('span', 'sgc-mlabel', label));
-    const v = el('span', 'sgc-mval', val);
-    v.setAttribute('data-ref', 'm-' + id);
-    t.appendChild(v);
-    t.appendChild(el('span', 'sgc-mscope', scope));
-    metrics.appendChild(t);
-    metricVals[id] = v;
+  ], 'drill');
+  const metricRow = el('div', 'sgc-metrics-row');
+  metricRow.appendChild(invMetrics);
+  metricRow.appendChild(drillMetrics);
+  wrap.appendChild(metricRow);
+
+  /* hero stage */
+  const stage = el('div', 'sgc-stage');
+  stage.setAttribute('data-mode', 'investigate');
+  const stageBg = el('div', 'sgc-stage-bg');
+  stage.appendChild(stageBg);
+  stage.appendChild(svg);
+  const hud = el('div', 'sgc-stage-hud');
+  hud.innerHTML =
+    '<div class="sgc-hud sgc-hud-tl"><span class="sgc-hud-title" data-ref="hudtitle">SITE VLAN</span>' +
+    '<span class="sgc-hud-sub" data-ref="hudsub">12 devices · SmartGuard watching</span></div>' +
+    '<div class="sgc-hud sgc-hud-tr" data-ref="topohint">idle</div>' +
+    '<div class="sgc-hud sgc-hud-bl">' +
+      '<span class="sgc-legend" data-ref="legendDrill" hidden><span><i class="sgc-k is-ok"></i>allowed</span>' +
+      '<span><i class="sgc-k is-warn"></i>suspicious</span><span><i class="sgc-k is-deny"></i>blocked</span></span>' +
+      '<span class="sgc-legend" data-ref="legendInv"><span><i class="sgc-k is-ok"></i>up</span>' +
+      '<span><i class="sgc-k is-warn"></i>degraded</span><span><i class="sgc-k is-deny"></i>down</span>' +
+      '<span><i class="sgc-k sgc-k-q"></i>quarantined</span></span>' +
+    '</div>' +
+    '<div class="sgc-hud sgc-hud-br"><span data-ref="hudpkt">12 devices · 1 down</span></div>';
+  stage.appendChild(hud);
+  const scanEl = el('div', 'sgc-scan');
+  stage.appendChild(scanEl);
+  ['tl', 'tr', 'bl', 'br'].forEach((c) => stage.appendChild(el('div', 'sgc-bracket ' + c)));
+  wrap.appendChild(stage);
+
+  /* ---------- workflow strip ---------- */
+  const wfPanel = el('section', 'sgc-panel sgc-wf');
+  const wfTop = el('div', 'sgc-wf-top');
+  wfTop.innerHTML = '<span class="sgc-wf-name">n8n workflow <b>device-offline-investigation</b></span>' +
+    '<span class="sgc-wf-now" data-ref="wfnow">waiting for the next heartbeat</span>';
+  wfPanel.appendChild(wfTop);
+  const wfGrid = el('div', 'sgc-wf-grid');
+  const wfEls = [];
+  WORKFLOW.forEach((n, i) => {
+    const node = el('div', 'sgc-wf-node');
+    node.setAttribute('data-wf', String(i));
+    node.innerHTML = '<span class="sgc-wf-idx">' + (i + 1) + '</span><span class="sgc-wf-dot"></span>' +
+      '<span class="sgc-wf-lbl">' + n.label + '</span>' +
+      '<span class="sgc-wf-type">' + n.type + '</span>';
+    wfGrid.appendChild(node);
+    wfEls.push(node);
   });
-  wrap.appendChild(metrics);
+  wfPanel.appendChild(wfGrid);
+  const wfBar = el('div', 'sgc-wf-bar');
+  wfBar.innerHTML = '<i data-ref="wfbar"></i>';
+  wfPanel.appendChild(wfBar);
+  wrap.appendChild(wfPanel);
 
-  const main = el('div', 'sgc-main');
+  /* ---------- investigation view ---------- */
+  const invView = el('div', 'sgc-view');
+  invView.setAttribute('data-view', 'investigate');
+  const invGrid = el('div', 'sgc-invgrid');
 
-  /* topology panel */
-  const topo = el('section', 'sgc-panel sgc-area-topo');
-  const topoHead = el('div', 'sgc-phead');
-  topoHead.innerHTML = '<h3>Site network</h3><span class="sgc-hint" data-ref="topohint">idle</span>';
-  topo.appendChild(topoHead);
-  const topoBody = el('div', 'sgc-topobody');
-  topoBody.appendChild(svg);
-  const legend = el('div', 'sgc-legend');
-  legend.innerHTML = '<span><i class="sgc-k is-ok"></i>allowed</span><span><i class="sgc-k is-warn"></i>suspicious</span><span><i class="sgc-k is-deny"></i>blocked</span>';
-  topoBody.appendChild(legend);
-  topo.appendChild(topoBody);
+  const dPanel = el('section', 'sgc-panel');
+  dPanel.appendChild(el('div', 'sgc-phead')).innerHTML = '<h3>Discovery sweep</h3><span class="sgc-comp">tshark · Execute Command</span>';
+  const dGrid = el('div', 'sgc-dgrid');
+  dGrid.innerHTML = '<div class="sgc-empty is-tight"><span>No sweep yet. The trigger fires every 30 s.</span></div>';
+  dPanel.appendChild(dGrid);
+  dPanel.appendChild(el('p', 'sgc-note', 'Each device is probed in IP order. Status is what the sweep saw: up, degraded (answering slowly), down (silent) or quarantined (blocked at the switch by SmartGuard).'));
 
-  /* run panel */
-  const run = el('section', 'sgc-panel sgc-area-run');
+  const fPanel = el('section', 'sgc-panel');
+  fPanel.appendChild(el('div', 'sgc-phead')).innerHTML = '<h3>Flow analysis</h3><span class="sgc-comp">Code node</span>';
+  const fTable = el('div', 'sgc-ftable');
+  fTable.innerHTML = '<div class="sgc-empty is-tight"><span>No flows aggregated yet.</span></div>';
+  fPanel.appendChild(fTable);
+  const spark = el('div', 'sgc-spark');
+  fPanel.appendChild(spark);
+  const sparkCap = el('div', 'sgc-spark-cap');
+  sparkCap.innerHTML = '<span>12:40:00</span><span data-ref="sparkcap">MB/s across the VLAN</span><span>12:41:10</span>';
+  fPanel.appendChild(sparkCap);
+  fPanel.appendChild(el('p', 'sgc-note', 'Volume is total bytes per pair in the capture window. A flow is called abnormal when it is over 4x the 24 h baseline for that pair, or when the destination never appeared in the baseline at all.'));
+
+  const pPanel = el('section', 'sgc-panel');
+  pPanel.appendChild(el('div', 'sgc-phead')).innerHTML = '<h3>Forensics · SRV-01</h3><span class="sgc-comp">tshark · last packets</span>';
+  const pkts = el('div', 'sgc-pkts');
+  pkts.innerHTML = '<div class="sgc-empty is-tight"><span>Nothing read yet.</span></div>';
+  pPanel.appendChild(pkts);
+  const deltas = el('ul', 'sgc-deltas');
+  pPanel.appendChild(deltas);
+
+  const rcPanel = el('section', 'sgc-panel');
+  rcPanel.appendChild(el('div', 'sgc-phead')).innerHTML = '<h3>Root cause candidate</h3><span class="sgc-comp">Code node · rank</span>';
+  const rcBody = el('div');
+  rcBody.innerHTML =
+    '<div class="sgc-rc-name"><b data-ref="rcname">—</b><span data-ref="rcmeta"></span><span class="sgc-rc-score" data-ref="rcscore"></span></div>' +
+    '<div class="sgc-chain" data-ref="chain"></div>' +
+    '<ul class="sgc-evidence" data-ref="evidence"></ul>' +
+    '<div class="sgc-hosts" data-ref="hosts"></div>';
+  rcPanel.appendChild(rcBody);
+  rcPanel.appendChild(el('p', 'sgc-note', 'The candidate is the highest-scoring device in this capture, not a verdict. The score weighs abnormal volume, new destinations, state change and how close it sits to the moment SRV-01 went quiet.'));
+
+  invGrid.appendChild(dPanel);
+  invGrid.appendChild(fPanel);
+  invGrid.appendChild(pPanel);
+  invGrid.appendChild(rcPanel);
+  invView.appendChild(invGrid);
+
+  const dec = el('section', 'sgc-dec is-hidden');
+  dec.innerHTML =
+    '<div class="sgc-dec-top"><p class="sgc-dec-title">Recommended action</p><span class="sgc-comp">Wait node · human decision</span></div>' +
+    '<p class="sgc-dec-rec" data-ref="rec"></p>' +
+    '<div class="sgc-dec-btns"><button type="button" class="sgc-btn is-ok" data-ref="decApprove">Approve containment + recovery</button>' +
+    '<button type="button" class="sgc-btn is-deny" data-ref="decKeep">Keep it blocked</button></div>' +
+    '<p class="sgc-dec-out" data-ref="decout"></p>';
+  invView.appendChild(dec);
+  const invNote = el('p', 'sgc-foot');
+  invNote.textContent = 'Incident data is a scripted scenario generated in the browser. Every count, volume and delta on this page is computed from that synthetic capture, not recorded from a real network.';
+  invView.appendChild(invNote);
+  wrap.appendChild(invView);
+
+  /* ---------- drills view ---------- */
+  const drillView = el('div', 'sgc-view');
+  drillView.setAttribute('data-view', 'drills');
+  drillView.hidden = true;
+  const grid = el('div', 'sgc-grid');
+  const colA = el('div', 'sgc-col');
+  const colB = el('div', 'sgc-col');
+
+  const run = el('section', 'sgc-panel');
   run.appendChild(el('div', 'sgc-phead')).innerHTML = '<h3>Run an attack</h3><span class="sgc-hint">pick one</span>';
   const list = el('div', 'sgc-scenarios');
+  const scnEls = {};
   SCENARIOS.forEach((s) => {
     const b = el('button', 'sgc-scn');
     b.type = 'button';
@@ -604,6 +1483,7 @@ export function mountConsole(root, options) {
     b.innerHTML = '<span class="sgc-scnn">' + s.n + '</span><span class="sgc-scnt"><b>' + s.name + '</b><i>' + s.blurb + '</i></span>';
     b.addEventListener('click', () => startScenario(s.id));
     list.appendChild(b);
+    scnEls[s.id] = b;
   });
   run.appendChild(list);
   const runFoot = el('div', 'sgc-runfoot');
@@ -612,18 +1492,19 @@ export function mountConsole(root, options) {
   resetBtn.addEventListener('click', () => resetAll());
   runFoot.appendChild(resetBtn);
   run.appendChild(runFoot);
+  colA.appendChild(run);
 
-  /* alert panel */
-  const alert = el('section', 'sgc-panel sgc-area-alert');
+  const alert = el('section', 'sgc-panel');
   alert.appendChild(el('div', 'sgc-phead')).innerHTML = '<h3>Telegram alert</h3><span class="sgc-hint">n8n → admin</span>';
   const tg = el('div', 'sgc-tg');
-  tg.innerHTML = '<div class="sgc-empty"><b>No alerts yet</b><span>The detector is armed. Start a scenario to see the message the admin would get.</span></div>';
+  const tgEmpty = '<div class="sgc-empty"><b>No alerts yet</b><span>The detector is armed. Start a scenario to see the message the admin would get.</span></div>';
+  tg.innerHTML = tgEmpty;
   alert.appendChild(tg);
+  colB.appendChild(alert);
 
-  /* response panel */
-  const resp = el('section', 'sgc-panel sgc-area-resp');
+  const resp = el('section', 'sgc-panel');
   resp.appendChild(el('div', 'sgc-phead')).innerHTML = '<h3>Response</h3><span class="sgc-hint">n8n workflow</span>';
-  const steps = el('ol', 'sgc-steps');
+  const steps = el('ol', 'sgc-flow');
   ['Detect', 'Alert', 'Block', 'Recover'].forEach((s, i) => {
     const li = el('li', 'sgc-step');
     li.innerHTML = '<span class="sgc-stepdot"></span><span>' + s + '</span>';
@@ -631,13 +1512,12 @@ export function mountConsole(root, options) {
     steps.appendChild(li);
   });
   resp.appendChild(steps);
-  const fw = el('div', 'sgc-fw');
-  const fwHead = el('div', 'sgc-fwhead', 'Firewall · iptables');
-  fw.appendChild(fwHead);
-  const fwList = el('ul', 'sgc-fwlist');
-  fwList.appendChild(el('li', 'sgc-fwempty', 'No rules written.'));
-  fw.appendChild(fwList);
-  resp.appendChild(fw);
+  const term = el('div', 'sgc-term');
+  term.innerHTML = '<div class="sgc-termbar"><span class="sgc-tl"><i></i><i></i><i></i></span><b>sg-edge</b><span>root@smartguard</span><span class="sgc-tright">iptables</span></div>';
+  const termLines = el('ul', 'sgc-termlines');
+  termLines.innerHTML = '<li class="sgc-fwempty">No rules written.</li>';
+  term.appendChild(termLines);
+  resp.appendChild(term);
   const approval = el('div', 'sgc-approval is-hidden');
   approval.innerHTML =
     '<p class="sgc-apptitle">Recovery needs a human</p>' +
@@ -645,17 +1525,11 @@ export function mountConsole(root, options) {
     '<div class="sgc-appbtns"><button type="button" class="sgc-btn is-ok" data-ref="approve">Approve recovery</button>' +
     '<button type="button" class="sgc-btn is-deny" data-ref="deny">Keep it blocked</button></div>';
   resp.appendChild(approval);
+  colB.appendChild(resp);
+  grid.appendChild(colA);
+  grid.appendChild(colB);
 
-  const side = el('div', 'sgc-side');
-  side.appendChild(run);
-  side.appendChild(alert);
-  side.appendChild(resp);
-  main.appendChild(topo);
-  main.appendChild(side);
-  wrap.appendChild(main);
-
-  /* rules panel */
-  const rulesPanel = el('section', 'sgc-panel sgc-area-rules');
+  const rulesPanel = el('section', 'sgc-panel');
   rulesPanel.appendChild(el('div', 'sgc-phead')).innerHTML = '<h3>Detection rules</h3><span class="sgc-hint">evaluated on every packet</span>';
   const ruleGrid = el('div', 'sgc-rulegrid');
   const ruleEls = {};
@@ -677,32 +1551,43 @@ export function mountConsole(root, options) {
     };
   });
   rulesPanel.appendChild(ruleGrid);
-  wrap.appendChild(rulesPanel);
+  colA.appendChild(rulesPanel);
+  drillView.appendChild(grid);
 
-  /* log panel */
-  const logPanel = el('section', 'sgc-panel sgc-area-log');
+  const logPanel = el('section', 'sgc-panel');
   logPanel.appendChild(el('div', 'sgc-phead')).innerHTML = '<h3>Packet log</h3><span class="sgc-hint" data-ref="logcount">0 events</span>';
   const logBody = el('div', 'sgc-logbody');
   logBody.innerHTML = '<div class="sgc-empty is-tight"><span>Nothing on the wire yet.</span></div>';
   logPanel.appendChild(logBody);
-  wrap.appendChild(logPanel);
+  drillView.appendChild(logPanel);
 
   const foot = el('p', 'sgc-foot');
   foot.textContent = 'Simulation of the SmartGuard logic on synthetic traffic. Not a recording of a real network or a real attack.';
-  wrap.appendChild(foot);
+  drillView.appendChild(foot);
+  wrap.appendChild(drillView);
 
   root.innerHTML = '';
   root.appendChild(wrap);
 
+  const flash = el('div', 'sgc-flash');
+  document.body.appendChild(flash);
+
   const q = (r) => wrap.querySelector('[data-ref="' + r + '"]');
   const refs = {
-    clock: q('clock'), state: q('state'), tg, steps, fwList, approval,
+    clock: q('clock'), state: q('state'), tg, steps, fwList: termLines, approval,
     apptext: q('apptext'), approve: q('approve'), deny: q('deny'),
-    log: logBody, logcount: q('logcount'), topohint: q('topohint'), metricVals
+    log: logBody, logcount: q('logcount'), topohint: q('topohint'), metricVals,
+    snd: q('snd'), hudtitle: q('hudtitle'), hudsub: q('hudsub'), hudpkt: q('hudpkt'),
+    wfnow: q('wfnow'), wfbar: q('wfbar'), dgrid: dGrid, ftable: fTable, spark, sparkcap: q('sparkcap'),
+    pkts, deltas, chain: q('chain'), evidence: q('evidence'), hosts: q('hosts'),
+    rcname: q('rcname'), rcmeta: q('rcmeta'), rcscore: q('rcscore'),
+    rec: q('rec'), decout: q('decout'), decApprove: q('decApprove'), decKeep: q('decKeep'), dec,
+    legendDrill: q('legendDrill'), legendInv: q('legendInv')
   };
 
   /* ============================ state ============================ */
   const S = {
+    mode: 'investigate',
     now: 0,
     running: false,
     scenario: null,
@@ -715,9 +1600,82 @@ export function mountConsole(root, options) {
     run: { detect: null, respond: null, ruleId: null, source: null, blockedAt: null, phase: 'idle' },
     raf: 0,
     last: 0,
-    logRows: 0
+    logRows: 0,
+    dirty: false,
+    lastHit: -1e9
   };
 
+  /* ============================ sound (off by default) ============================ */
+  const SND = { on: false, ctx: null };
+  function sound(kind) {
+    if (!SND.on || !SND.ctx) return;
+    const ctx = SND.ctx;
+    const now = ctx.currentTime;
+    const tone = (freq, at, dur, type, gain) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type || 'sine';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0, now + at);
+      g.gain.linearRampToValueAtTime(gain == null ? 0.06 : gain, now + at + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + at + dur);
+      o.connect(g).connect(ctx.destination);
+      o.start(now + at);
+      o.stop(now + at + dur + 0.02);
+    };
+    if (kind === 'alert') { tone(760, 0, 0.13, 'square', 0.05); tone(1140, 0.14, 0.16, 'square', 0.04); }
+    else if (kind === 'block') { tone(150, 0, 0.26, 'sine', 0.09); tone(90, 0.02, 0.3, 'triangle', 0.06); }
+    else if (kind === 'recover') { tone(620, 0, 0.14, 'sine', 0.05); tone(930, 0.13, 0.2, 'sine', 0.045); }
+    else if (kind === 'deny') { tone(220, 0, 0.2, 'sawtooth', 0.035); }
+    else if (kind === 'ping') { tone(1320, 0, 0.05, 'sine', 0.02); }
+    else if (kind === 'down') { tone(320, 0, 0.18, 'triangle', 0.05); tone(180, 0.1, 0.24, 'sine', 0.05); }
+  }
+  function setSound(on) {
+    SND.on = !!on;
+    if (SND.on) {
+      if (!SND.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) SND.ctx = new AC();
+      }
+      if (SND.ctx && SND.ctx.state === 'suspended') SND.ctx.resume();
+    }
+    refs.snd.classList.toggle('is-on', SND.on);
+    refs.snd.setAttribute('aria-pressed', SND.on ? 'true' : 'false');
+    refs.snd.innerHTML = '<i></i>' + (SND.on ? 'SOUND ON' : 'SOUND OFF');
+    if (SND.on) sound('recover');
+  }
+  refs.snd.addEventListener('click', () => setSound(!SND.on));
+
+  /* ============================ spectacle helpers ============================ */
+  function restart(cls, node) {
+    node.classList.remove(cls);
+    void node.offsetWidth;
+    node.classList.add(cls);
+  }
+  function flashEdge() { if (!REDUCED) restart('is-run', flash); }
+  function sweepMap() { if (!REDUCED) restart('is-run', scanEl); }
+  function hitNode(id) {
+    if (REDUCED) return;
+    if (S.now - S.lastHit < 90) return;
+    S.lastHit = S.now;
+    const n = nodeEls[id];
+    if (!n) return;
+    n.hit.classList.remove('is-run');
+    void n.hit.getBoundingClientRect();
+    n.hit.classList.add('is-run');
+    n.g.classList.remove('is-hit');
+    void n.g.getBoundingClientRect();
+    n.g.classList.add('is-hit');
+    setTimeout(() => n.g.classList.remove('is-hit'), 340);
+  }
+  function pulseMetric(id) {
+    const m = metricEls[id];
+    if (!m || REDUCED) return;
+    m.classList.add('is-hot');
+    setTimeout(() => m.classList.remove('is-hot'), 700);
+  }
+
+  /* ============================ render ============================ */
   function setState(label, cls) {
     refs.state.textContent = label;
     refs.state.className = 'sgc-chip ' + (cls || '');
@@ -725,11 +1683,22 @@ export function mountConsole(root, options) {
 
   function renderMetrics() {
     const r = S.run;
-    refs.metricVals.detect.textContent = r.detect == null ? '—' : (r.detect / 1000).toFixed(1) + ' s';
-    refs.metricVals.respond.textContent = r.respond == null ? '—' : (r.respond / 1000).toFixed(1) + ' s';
-    refs.metricVals.inspected.textContent = String(S.session.inspected);
-    refs.metricVals.dropped.textContent = String(S.session.dropped);
-    refs.metricVals.blocked.textContent = String(S.session.blocked.length);
+    const set = (k, v) => { if (refs.metricVals[k]) refs.metricVals[k].textContent = v; };
+    set('detect', r.detect == null ? '—' : (r.detect / 1000).toFixed(1) + ' s');
+    set('respond', r.respond == null ? '—' : (r.respond / 1000).toFixed(1) + ' s');
+    set('inspected', String(S.session.inspected));
+    set('dropped', String(S.session.dropped));
+    set('blocked', String(S.session.blocked.length));
+    if (S.mode === 'drills') {
+      refs.hudpkt.textContent = S.session.inspected + ' pkt inspected';
+    } else {
+      const bad = Object.keys(NODES).filter((id) => {
+        const c = nodeEls[id].g.className.baseVal;
+        return c.indexOf('is-down') !== -1 || c.indexOf('is-degraded') !== -1 || c.indexOf('is-quarantined') !== -1;
+      }).length;
+      refs.hudpkt.textContent = Object.keys(NODES).length + ' devices · ' + bad + ' not up';
+      set('affected', String(bad));
+    }
   }
 
   function verdictOf(ev) {
@@ -745,45 +1714,93 @@ export function mountConsole(root, options) {
     const dst = (IP[ev.dst] || ev.dst) + ':' + ev.dport;
     row.innerHTML =
       '<span class="sgc-t">' + clock(ev.t) + '</span>' +
-      '<span class="sgc-flow">' + src + ' <i>→</i> ' + dst + '</span>' +
+      '<span class="sgc-flowc">' + src + ' <i>→</i> ' + dst + '</span>' +
       '<span class="sgc-proto">' + ev.proto + ' ' + (ev.kind === 'auth-fail' ? 'auth fail' : ev.kind === 'auth-ok' ? 'auth ok' : ev.kind === 'smb' ? 'SMB' : ev.kind === 'rdp' ? 'RDP' : ev.kind === 'exfil' ? 'TLS out' : ev.flags || ev.kind.toUpperCase()) + '</span>' +
       '<span class="sgc-v">' + verdict + '</span>';
     refs.log.appendChild(row);
     S.logRows++;
     while (S.logRows > 80) { refs.log.removeChild(refs.log.firstChild); S.logRows--; }
     refs.log.scrollTop = refs.log.scrollHeight;
-    refs.logcount.textContent = S.logRows + (S.logRows === 80 ? '+ events' : ' events');
+    refs.logcount.textContent = S.logRows + (S.logRows >= 80 ? '+ events' : ' events');
   }
 
   function nodeCenter(id) { const p = POS[id] || { cx: 0, cy: 0 }; return { x: p.cx, y: p.cy }; }
 
+  const edgeKey = (a, b) => a + '|' + b;
+  const edgeByKey = {};
+  edgeEls.forEach((e) => { edgeByKey[edgeKey(e.a, e.b)] = e; edgeByKey[edgeKey(e.b, e.a)] = e; });
+
   function spawnDot(ev, cls) {
-    const pts = route(ev.src, ev.dst).map(nodeCenter);
-    const c = document.createElementNS(svgNS, 'circle');
-    c.setAttribute('r', '2.6');
-    c.setAttribute('class', 'sgc-dot ' + (cls || ''));
+    const r = route(ev.src, ev.dst);
+    const pts = [];
+    for (let i = 0; i < r.length - 1; i++) {
+      const c = curveFor(r[i], r[i + 1]);
+      if (c) { pts.push(c); const e = edgeByKey[edgeKey(r[i], r[i + 1])]; if (e) { e.live++; e.el.classList.add(cls === 'is-deny' ? 'is-deny' : 'is-live'); } }
+    }
+    if (!pts.length) return;
+    const c = mk('circle', { r: 3.4, class: 'sgc-dot ' + (cls || '') });
+    const tr = mk('line', { class: 'sgc-trail ' + (cls || '') });
+    gDots.appendChild(tr);
     gDots.appendChild(c);
-    S.dots.push({ el: c, pts, t0: S.now, dur: cls === 'is-deny' ? 380 : 620 });
+    S.dots.push({ el: c, tr, pts, r, t0: S.now, dur: cls === 'is-deny' ? 420 : 660, lx: null, ly: null });
+  }
+
+  function releaseDot(d) {
+    for (let i = 0; i < d.r.length - 1; i++) {
+      const e = edgeByKey[edgeKey(d.r[i], d.r[i + 1])];
+      if (e) { e.live = Math.max(0, e.live - 1); if (!e.live) { e.el.classList.remove('is-live', 'is-deny'); } }
+    }
   }
 
   function stepDots() {
     for (let i = S.dots.length - 1; i >= 0; i--) {
       const d = S.dots[i];
       const p = Math.min(1, (S.now - d.t0) / d.dur);
-      const segs = d.pts.length - 1;
+      const segs = d.pts.length;
       const f = p * segs;
       const si = Math.min(segs - 1, Math.floor(f));
-      const lt = f - si;
-      const a = d.pts[si], b = d.pts[si + 1];
-      d.el.setAttribute('cx', (a.x + (b.x - a.x) * lt).toFixed(1));
-      d.el.setAttribute('cy', (a.y + (b.y - a.y) * lt).toFixed(1));
-      if (p >= 1) { d.el.remove(); S.dots.splice(i, 1); }
+      const lt = Math.min(1, f - si);
+      const pt = bez(d.pts[si], lt);
+      d.el.setAttribute('cx', pt.x.toFixed(1));
+      d.el.setAttribute('cy', pt.y.toFixed(1));
+      if (!REDUCED) {
+        if (d.lx != null) {
+          d.tr.setAttribute('x1', d.lx.toFixed(1));
+          d.tr.setAttribute('y1', d.ly.toFixed(1));
+          d.tr.setAttribute('x2', pt.x.toFixed(1));
+          d.tr.setAttribute('y2', pt.y.toFixed(1));
+        }
+        d.lx = pt.x; d.ly = pt.y;
+      }
+      if (p >= 1) {
+        if (d.el.parentNode) d.el.remove();
+        if (d.tr.parentNode) d.tr.remove();
+        releaseDot(d);
+        S.dots.splice(i, 1);
+        const last = d.r[d.r.length - 1];
+        if (last && isInternal(last)) hitNode(last);
+      }
     }
   }
 
+  const TAGS = {
+    'is-down': 'DOWN', 'is-quarantined': 'QUARANTINED', 'is-degraded': 'DEGRADED',
+    'is-compromised': 'COMPROMISED', 'is-blocked': 'BLOCKED', 'is-target': 'TARGET', 'is-attacker': 'ATTACKER'
+  };
+  const TAG_ORDER = ['is-down', 'is-quarantined', 'is-degraded', 'is-compromised', 'is-blocked', 'is-target', 'is-attacker'];
   function setNode(id, cls, on) {
     if (!nodeEls[id]) return;
-    nodeEls[id].g.classList.toggle(cls, !!on);
+    const n = nodeEls[id];
+    n.g.classList.toggle(cls, !!on);
+    let tag = '';
+    for (const k of TAG_ORDER) if (n.g.classList.contains(k)) tag = TAGS[k];
+    n.tag.textContent = tag;
+  }
+  function clearNodeStates(id) {
+    if (!nodeEls[id]) return;
+    ['is-target', 'is-attacker', 'is-compromised', 'is-blocked', 'is-down', 'is-degraded', 'is-quarantined', 'is-probing', 'is-chain'].forEach((c) => nodeEls[id].g.classList.remove(c));
+    nodeEls[id].tag.textContent = '';
+    nodeEls[id].g.classList.remove('is-hit');
   }
 
   function setStep(idx, state) {
@@ -792,13 +1809,51 @@ export function mountConsole(root, options) {
     li.classList.remove('is-done', 'is-active');
     if (state) li.classList.add('is-' + state);
   }
+  function setProgress(n) { wrap.setAttribute('data-progress', String(n)); }
+
+  /* ---- terminal typing ---- */
+  const typeQ = [];
+  let typing = false;
+  function typeCommand(cmd, removed) {
+    if (termLines.querySelector('.sgc-fwempty')) termLines.innerHTML = '';
+    const li = el('li', 'sgc-fwrule' + (removed ? ' is-removed' : ''));
+    const prompt = el('span', 'sgc-prompt', '#');
+    const code = el('code');
+    const caret = el('span', 'sgc-caret');
+    const time = el('span', 'sgc-fwtime', '');
+    li.appendChild(prompt);
+    li.appendChild(code);
+    li.appendChild(caret);
+    li.appendChild(time);
+    typeQ.push({ li, code, caret, time, cmd, i: 0 });
+    runType();
+  }
+  function finishType(job) {
+    if (job.caret.parentNode) job.caret.remove();
+    job.time.textContent = clock(S.now);
+    typeQ.shift();
+    typing = false;
+    runType();
+  }
+  function runType() {
+    if (typing) return;
+    const job = typeQ[0];
+    if (!job) return;
+    typing = true;
+    termLines.appendChild(job.li);
+    if (REDUCED) { job.code.textContent = job.cmd; finishType(job); return; }
+    const step = () => {
+      job.i++;
+      job.code.textContent = job.cmd.slice(0, job.i);
+      if (job.i < job.cmd.length) setTimeout(step, job.cmd[job.i] === ' ' ? 26 : 14);
+      else finishType(job);
+    };
+    setTimeout(step, 70);
+  }
 
   function addFirewall(ev, removing) {
-    if (refs.fwList.querySelector('.sgc-fwempty')) refs.fwList.innerHTML = '';
-    const li = el('li', 'sgc-fwrule');
-    li.innerHTML = '<code>' + (removing ? 'iptables -D FORWARD -s ' + ipOf(ev) + ' -j DROP' : 'iptables -I FORWARD -s ' + ipOf(ev) + ' -j DROP') + '</code><span class="sgc-fwtime">' + clock(S.now) + '</span>';
-    if (removing) li.classList.add('is-removed');
-    refs.fwList.appendChild(li);
+    const cmd = (removing ? 'iptables -D FORWARD -s ' + ipOf(ev) + ' -j DROP' : 'iptables -I FORWARD -s ' + ipOf(ev) + ' -j DROP');
+    typeCommand(cmd, removing);
   }
 
   function showAlert(ev, rule, detail) {
@@ -817,7 +1872,6 @@ export function mountConsole(root, options) {
     const a = tg.querySelector('[data-ref="tgact"]');
     if (a) a.textContent = text;
   }
-
   /* ---------- detection ---------- */
   function evaluate(ev) {
     let fired = null;
@@ -869,10 +1923,17 @@ export function mountConsole(root, options) {
     setState('DETECTED', 'is-warn');
     setStep(0, 'done');
     setStep(1, 'active');
+    setProgress(1);
     setNode(ev.dst, 'is-target', true);
+    hitNode(ev.dst);
+    flashEdge();
+    sweepMap();
     showAlert(ev, fired.rule, fired.detail);
-    refs.topohint.textContent = 'detection fired';
+    refs.topohint.textContent = 'detection fired · ' + fired.rule.id;
+    refs.hudsub.textContent = 'rule fired · ' + fired.rule.id;
     renderMetrics();
+    pulseMetric('detect');
+    sound('alert');
     const at = ev.t + 700;
     S.actions.push({ at, fn: () => applyBlock(ev) });
   }
@@ -886,11 +1947,15 @@ export function mountConsole(root, options) {
     setState('BLOCKED', 'is-ok');
     setStep(1, 'done');
     setStep(2, 'done');
+    setProgress(3);
     addFirewall(ev, false);
     updateTgAct('Blocked at the edge firewall. Waiting for the admin to approve recovery.');
     setNode('router', 'is-blocked', true);
     refs.topohint.textContent = 'source dropped at router';
     renderMetrics();
+    pulseMetric('respond');
+    pulseMetric('blocked');
+    sound('block');
     S.actions.push({ at: S.now + 500, fn: showApproval });
   }
 
@@ -915,24 +1980,477 @@ export function mountConsole(root, options) {
       updateTgAct('Admin approved recovery. ' + r.source + ' unblocked.');
       refs.topohint.textContent = 'recovery approved';
       setNode('router', 'is-blocked', false);
+      sound('recover');
     } else {
       r.phase = 'contained';
       setState('CONTAINED', 'is-warn');
       updateTgAct('Admin kept ' + r.source + ' blocked. No recovery.');
       refs.topohint.textContent = 'source stays blocked';
+      sound('deny');
     }
     setStep(3, 'done');
+    setProgress(4);
     renderMetrics();
   }
   refs.approve.addEventListener('click', () => decide(true));
   refs.deny.addEventListener('click', () => decide(false));
 
+
+  /* ============================ investigation ============================ */
+  const inv = { phase: 'idle', q: [], decided: null, probed: 0, wfDone: 0, started: false };
+
+  const SWEEP_ORDER = ['sw', 'sg', 'server', 'nas', 'admin', 'lab', 'ap', 'esp32', 'cam', 'prn', 'router', 'internet'];
+  const STATUS = { server: 'down', nas: 'degraded', lab: 'quarantined' };
+  const statusOf = (id) => STATUS[id] || 'up';
+
+  const hms = (ms) => {
+    const s = INCIDENT.base + Math.round(ms / 1000);
+    const p = (n) => String(n).padStart(2, '0');
+    return p(Math.floor(s / 3600) % 24) + ':' + p(Math.floor(s / 60) % 60) + ':' + p(s % 60);
+  };
+  const hmsMs = (ms) => {
+    const s = Math.round(ms);
+    return hms(s) + '.' + String(((s % 1000) + 1000) % 1000).padStart(3, '0');
+  };
+  const fmtBytes = (b) => {
+    if (b >= 1e9) return (b / 1e9).toFixed(2) + ' GB';
+    if (b >= 1e8) return Math.round(b / 1e6) + ' MB';
+    if (b >= 1e6) return (b / 1e6).toFixed(1) + ' MB';
+    if (b >= 1e3) return Math.round(b / 1e3) + ' KB';
+    return b + ' B';
+  };
+  const nameOf = (id) => (NODES[id] ? NODES[id].label : (INCIDENT.externals[id] || id));
+
+  /* ---- the analysis, computed from the capture ---- */
+  const isBad = (f) => f.base === 0 || f.bytes > 4 * f.base;
+  const FLOWS = INCIDENT.flows.map((f) => Object.assign({}, f, { bad: isBad(f), ratio: f.base ? f.bytes / f.base : Infinity }));
+  const FLOWS_SORTED = FLOWS.slice().sort((a, b) => b.bytes - a.bytes);
+  const BAD = FLOWS.filter((f) => f.bad);
+  const BAD_BYTES = BAD.reduce((s, f) => s + f.bytes, 0);
+  const MAX_BYTES = FLOWS_SORTED[0].bytes;
+
+  const SCORED = Object.keys(NODES)
+    .filter((id) => id !== 'internet' && id !== 'router' && id !== 'sw')
+    .map((id) => {
+      const mine = BAD.filter((f) => f.a === id);
+      const vol = mine.reduce((s, f) => s + f.bytes, 0) / BAD_BYTES;
+      const newDst = Math.min(2, mine.filter((f) => f.base === 0).length) / 2;
+      const st = statusOf(id) === 'up' ? 0 : 1;
+      const near = mine.some((f) => Math.abs(f.t1 - INCIDENT.deadAt) < 6000) ? 1 : (mine.length ? 0.5 : 0);
+      return { id, score: vol * 0.55 + newDst * 0.15 + st * 0.15 + near * 0.15, vol, newDst, st, near };
+    })
+    .sort((a, b) => b.score - a.score);
+  const ROOT = SCORED[0];
+  const BURST = FLOWS.find((f) => f.a === 'lab' && f.b === 'server');
+  const BURST_S = (BURST.t1 - BURST.t0) / 1000;
+  const RATE_X = Math.round(((BURST.bytes / BURST_S) / (BURST.base / 60)));
+  const EXT = FLOWS.find((f) => f.a === 'server' && f.base === 0);
+  const SERIES = INCIDENT.series;
+  const SERIES_MEDIAN = (() => {
+    const s = SERIES.slice().sort((a, b) => a - b);
+    const m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  })();
+  const SERIES_MAX = Math.max.apply(null, SERIES);
+  const SERIES_BAD = SERIES.map((v) => v > 3 * SERIES_MEDIAN);
+
+  /* ---- rendering ---- */
+  function wf(i, state) {
+    const n = wfEls[i];
+    if (!n) return;
+    n.classList.remove('is-run', 'is-done');
+    if (state) n.classList.add('is-' + state);
+    if (state === 'done') inv.wfDone = Math.max(inv.wfDone, i + 1);
+    refs.wfbar.style.width = Math.round((inv.wfDone / WORKFLOW.length) * 100) + '%';
+    if (state === 'run') {
+      refs.wfnow.textContent = (i + 1) + '/' + WORKFLOW.length + ' · ' + WORKFLOW[i].type + ' · ' + WORKFLOW[i].detail;
+    }
+  }
+  function wfDone(i) { wf(i, 'done'); }
+
+  function renderDevice(id) {
+    const N = NODES[id];
+    const st = statusOf(id);
+    const lat = st === 'down' ? 'no answer' : st === 'quarantined' ? 'blocked at switch' : N.lat + ' ms';
+    const row = el('div', 'sgc-drow' + (st === 'up' ? '' : ' is-' + st));
+    row.innerHTML =
+      '<span class="sgc-dname">' + N.label + '</span>' +
+      '<span class="sgc-dmeta"><b>' + N.ip + '</b> · ' + N.vendor + ' · ' + N.role + ' · ' + lat + '</span>' +
+      '<span class="sgc-dstat is-' + st + '">' + st.toUpperCase() + '</span>';
+    if (inv.probed === 0) refs.dgrid.innerHTML = '';
+    refs.dgrid.appendChild(row);
+    inv.probed++;
+    if (refs.metricVals.devices) refs.metricVals.devices.textContent = inv.probed + ' / 12';
+    pulseMetric('devices');
+  }
+
+  function renderFlows() {
+    refs.ftable.innerHTML = '';
+    FLOWS_SORTED.slice(0, 8).forEach((f, i) => {
+      const row = el('div', 'sgc-frow' + (f.bad ? ' is-bad' : ''));
+      const w = Math.max(3, Math.round((f.bytes / MAX_BYTES) * 100));
+      row.innerHTML =
+        '<span class="sgc-fwho"><b>' + nameOf(f.a) + '</b> <i>→</i> ' + nameOf(f.b) + ':' + f.port + ' <i>' + f.proto + '</i></span>' +
+        '<span class="sgc-fbar"><i style="width:' + w + '%"></i></span>' +
+        '<span class="sgc-fvol">' + fmtBytes(f.bytes) + '</span>';
+      row.style.animationDelay = (i * 45) + 'ms';
+      refs.ftable.appendChild(row);
+    });
+    if (refs.metricVals.flows) refs.metricVals.flows.textContent = String(FLOWS.length);
+    if (refs.metricVals.abnormal) refs.metricVals.abnormal.textContent = String(BAD.length);
+    pulseMetric('flows');
+    pulseMetric('abnormal');
+    refs.sparkcap.textContent = BAD.length + ' abnormal · ' + fmtBytes(BAD_BYTES) + ' of ' + fmtBytes(FLOWS.reduce((s, f) => s + f.bytes, 0));
+  }
+
+  function renderSpark() {
+    refs.spark.innerHTML = '';
+    SERIES.forEach((v, i) => {
+      const b = el('span');
+      b.style.height = Math.max(2, Math.round((v / SERIES_MAX) * 100)) + '%';
+      if (SERIES_BAD[i]) b.className = 'is-bad';
+      b.title = hms(i * INCIDENT.seriesStep) + ' · ' + v.toFixed(1) + ' MB/s';
+      refs.spark.appendChild(b);
+    });
+  }
+
+  function renderForensics() {
+    refs.pkts.innerHTML = '';
+    INCIDENT.packets.forEach((p, i) => {
+      const row = el('div', 'sgc-pkt' + (i === INCIDENT.packets.length - 1 ? ' is-last' : ''));
+      row.innerHTML =
+        '<span class="sgc-pt">' + hmsMs(INCIDENT.deadAt + p.dt) + '</span>' +
+        '<span class="sgc-pd">' + (p.dir === 'in' ? 'in ' : 'out') + ' ' + p.proto + '</span>' +
+        '<span class="sgc-px">' + p.who + ' · ' + p.what + '</span>';
+      row.style.animationDelay = (i * 55) + 'ms';
+      refs.pkts.appendChild(row);
+    });
+    const sil = el('div', 'sgc-pkt is-last');
+    sil.innerHTML = '<span class="sgc-pt">' + hms(INCIDENT.deadAt) + '</span><span class="sgc-pd">silent</span>' +
+      '<span class="sgc-px">no packets from 10.0.10.10 for ' + INCIDENT.silenceS.toFixed(1) + ' s · marked down</span>';
+    refs.pkts.appendChild(sil);
+
+    refs.deltas.innerHTML = '';
+    const dl = [
+      'SMB write rate on SRV-01: ' + fmtBytes(BURST.base / 60) + '/s baseline to ' + fmtBytes(BURST.bytes / BURST_S) + '/s during the burst (' + RATE_X + 'x).',
+      'New external destination: ' + INCIDENT.externals.ext1 + ':443, ' + fmtBytes(EXT.bytes) + ' up. Nothing in the ' + INCIDENT.baselineWindow + ' baseline.',
+      'ARP replies from SRV-01 stop at ' + hms(INCIDENT.deadAt) + '; the port goes silent for ' + INCIDENT.silenceS.toFixed(1) + ' s.',
+      'ESP32-PWR on the SRV-01 circuit: load fell ' + INCIDENT.esp32DropW + ' W at ' + hms(INCIDENT.deadAt) + '.'
+    ];
+    dl.forEach((t, i) => {
+      const li = el('li');
+      li.textContent = t;
+      li.style.animationDelay = (i * 70) + 'ms';
+      refs.deltas.appendChild(li);
+    });
+  }
+
+  function renderRootCause() {
+    const N = NODES[ROOT.id];
+    refs.rcname.textContent = N.label;
+    refs.rcmeta.textContent = N.ip + ' · ' + N.role + ' · ' + statusOf(ROOT.id);
+    refs.rcscore.textContent = 'SCORE ' + ROOT.score.toFixed(2) + ' · 1 OF ' + SCORED.length;
+
+    const chain = [
+      nameOf(ROOT.id) + '|' + nameOf(ROOT.id),
+      'SMB burst ' + fmtBytes(BURST.bytes) + ' / ' + BURST_S.toFixed(0) + ' s|SMB',
+      'SRV-01 SMB queue overrun|SRV-01',
+      'RST to ' + INCIDENT.peers + ' peers ' + hms(INCIDENT.deadAt - 1000) + '|RST',
+      'SRV-01 offline ' + hms(INCIDENT.deadAt) + '|SRV-01'
+    ];
+    refs.chain.innerHTML = '';
+    chain.forEach((raw, i) => {
+      const parts = raw.split('|');
+      if (i) refs.chain.appendChild(el('span', 'sgc-chain-arrow', '→'));
+      const s = el('span', 'sgc-chain-step');
+      s.innerHTML = parts[0].split(parts[1]).join('<b>' + parts[1] + '</b>');
+      s.style.animationDelay = (i * 90) + 'ms';
+      refs.chain.appendChild(s);
+    });
+
+    const ev = [
+      nameOf(ROOT.id) + ' wrote ' + fmtBytes(BURST.bytes) + ' to SRV-01:445 (SMB) in ' + BURST_S.toFixed(1) + ' s, ' + BURST.ratio.toFixed(0) + 'x the ' + fmtBytes(BURST.base) + ' baseline for that pair.',
+      'The burst began at ' + hms(INCIDENT.burstStart) + ', ' + ((INCIDENT.deadAt - INCIDENT.burstStart) / 1000).toFixed(0) + ' s before SRV-01 went quiet.',
+      'SRV-01 sent TCP RST to ' + INCIDENT.peers + ' peers at ' + hms(INCIDENT.deadAt - 1000) + ', then stopped answering ARP at ' + hms(INCIDENT.deadAt) + '.',
+      'SRV-01 opened a new outbound TLS flow to ' + INCIDENT.externals.ext1 + ':443 (' + fmtBytes(EXT.bytes) + ') that never appears in the ' + INCIDENT.baselineWindow + ' baseline.',
+      nameOf(ROOT.id) + ' has been quarantined at the switch since ' + hms(INCIDENT.quarantineAt) + '; NAS-01 still answers at ' + NODES.nas.lat + ' ms instead of ' + NODES.nas.latBase + ' ms.'
+    ];
+    refs.evidence.innerHTML = '';
+    ev.forEach((t, i) => {
+      const li = el('li');
+      li.textContent = t;
+      li.style.animationDelay = (i * 70) + 'ms';
+      refs.evidence.appendChild(li);
+    });
+
+    refs.hosts.innerHTML = '';
+    ['server', 'nas', 'lab'].forEach((id) => {
+      const st = statusOf(id);
+      refs.hosts.appendChild(el('span', 'sgc-host is-' + st, NODES[id].label + ' · ' + st));
+    });
+    if (refs.metricVals.ttc) refs.metricVals.ttc.textContent = (S.now / 1000).toFixed(1) + ' s';
+    pulseMetric('ttc');
+    pulseMetric('affected');
+  }
+
+  function renderTelegram() {
+    tg.innerHTML =
+      '<div class="sgc-tgmsg">' +
+        '<div class="sgc-tghead"><span class="sgc-tgavatar">SG</span><span class="sgc-tgname">SmartGuard bot</span><span class="sgc-tgtime">' + hms(INCIDENT.deadAt) + '</span></div>' +
+        '<p class="sgc-tgtitle">⚠ SRV-01 down · root cause ' + nameOf(ROOT.id) + '</p>' +
+        '<p class="sgc-tgbody">' + nameOf(ROOT.id) + ' pushed ' + fmtBytes(BURST.bytes) + ' over SMB in ' + BURST_S.toFixed(0) + ' s, ' + BURST.ratio.toFixed(0) + 'x baseline. SRV-01 stopped answering at ' + hms(INCIDENT.deadAt) + '.</p>' +
+        '<p class="sgc-tgmeta">' + BAD.length + ' abnormal flows · ' + SCORED.length + ' candidates scored · confidence ' + ROOT.score.toFixed(2) + '</p>' +
+        '<p class="sgc-tgact" data-ref="tgact">Containment is waiting for your approval in the console.</p>' +
+      '</div>';
+  }
+
+  function renderDecision() {
+    refs.rec.innerHTML =
+      'Keep <b>' + nameOf(ROOT.id) + '</b> quarantined at the switch, restart the SMB service on <b>SRV-01</b>, then check the share for writes after ' + hms(INCIDENT.burstStart) + '. ' +
+      'If ' + nameOf(ROOT.id) + ' keeps sending after the DROP rule, the ESP32 relay cuts its power circuit.';
+    refs.dec.classList.remove('is-hidden');
+  }
+
+  /* ---- the run ---- */
+  function invAt(ms, fn) { inv.q.push({ at: S.now + ms, fn }); }
+
+  function invStep() {
+    const p = inv.phase;
+    if (p === 'incident') {
+      setState('DEVICE DOWN', 'is-danger');
+      refs.hudtitle.textContent = 'INVESTIGATION · SRV-01 OFFLINE';
+      refs.hudsub.textContent = 'n8n · device-offline-investigation';
+      refs.topohint.textContent = 'heartbeat missed · SRV-01';
+      setNode('server', 'is-down', true);
+      flashEdge();
+      sound('down');
+      wf(0, 'run');
+      invAt(260, () => { wfDone(0); wf(1, 'run'); });
+      invAt(520, () => { wfDone(1); wf(2, 'run'); });
+      invAt(820, () => { wfDone(2); });
+      invAt(1000, () => invGo('sweep'));
+    } else if (p === 'sweep') {
+      setState('SWEEPING', 'is-warn');
+      refs.topohint.textContent = 'tshark · reading the VLAN';
+      wf(3, 'run');
+      sweepMap();
+      SWEEP_ORDER.forEach((id, i) => {
+        invAt(120 + i * 175, () => {
+          const st = statusOf(id);
+          setNode(id, 'is-probing', true);
+          sound('ping');
+          invAt(90, () => {
+            setNode(id, 'is-probing', false);
+            if (st !== 'up') setNode(id, 'is-' + st, true);
+            renderDevice(id);
+            renderMetrics();
+          });
+        });
+      });
+      invAt(120 + SWEEP_ORDER.length * 175 + 200, () => { wfDone(3); invGo('flows'); });
+    } else if (p === 'flows') {
+      setState('ANALYSING FLOWS', 'is-warn');
+      refs.topohint.textContent = 'code · aggregate + baseline';
+      wf(4, 'run');
+      renderFlows();
+      renderSpark();
+      FLOWS_SORTED.slice(0, 7).forEach((f, i) => {
+        invAt(150 + i * 190, () => {
+          const a = f.a === 'server' ? f.b : f.a;
+          const b = f.b === 'server' ? f.a : f.b;
+          if (NODES[a] && NODES[b]) spawnDot({ src: a, dst: b }, f.bad ? 'is-deny' : '');
+        });
+      });
+      invAt(1700, () => { wfDone(4); invGo('forensics'); });
+    } else if (p === 'forensics') {
+      setState('FORENSICS', 'is-warn');
+      refs.topohint.textContent = 'tshark · last packets of SRV-01';
+      wf(5, 'run');
+      renderForensics();
+      hitNode('server');
+      invAt(1500, () => { wfDone(5); invGo('rootcause'); });
+    } else if (p === 'rootcause') {
+      setState('ROOT CAUSE', 'is-warn');
+      refs.topohint.textContent = 'switch · abnormal flow? yes';
+      wf(6, 'run');
+      invAt(300, () => {
+        wfDone(6);
+        wf(7, 'run');
+        renderRootCause();
+      });
+      invAt(1200, () => { wfDone(7); invGo('alert'); });
+    } else if (p === 'alert') {
+      setState('ALERT SENT', 'is-warn');
+      refs.topohint.textContent = 'telegram · admin notified';
+      wf(8, 'run');
+      renderTelegram();
+      sound('alert');
+      invAt(700, () => { wfDone(8); invGo('decision'); });
+    } else if (p === 'decision') {
+      setState('AWAITING DECISION', 'is-warn');
+      refs.topohint.textContent = 'wait node · human approval';
+      wf(9, 'run');
+      renderDecision();
+      sweepMap();
+      inv.phase = 'awaiting';
+      refs.hudsub.textContent = 'workflow held at the Wait node';
+    }
+  }
+
+  function invGo(phase) {
+    inv.phase = phase;
+    invStep();
+  }
+
+  function invTick() {
+    for (let i = inv.q.length - 1; i >= 0; i--) {
+      if (inv.q[i].at <= S.now) {
+        const job = inv.q.splice(i, 1)[0];
+        job.fn();
+      }
+    }
+  }
+
+  function startInv() {
+    inv.q.length = 0;
+    inv.phase = 'idle';
+    inv.decided = null;
+    inv.probed = 0;
+    inv.wfDone = 0;
+    inv.started = true;
+    S.now = 0;
+    S.last = 0;
+    S.dots.forEach((d) => { if (d.el.parentNode) d.el.remove(); if (d.tr.parentNode) d.tr.remove(); releaseDot(d); });
+    S.dots = [];
+    Object.keys(NODES).forEach(clearNodeStates);
+    wfEls.forEach((n) => n.classList.remove('is-run', 'is-done'));
+    refs.wfbar.style.width = '0%';
+    refs.wfnow.textContent = 'starting';
+    refs.dgrid.innerHTML = '<div class="sgc-empty is-tight"><span>Sweeping the VLAN…</span></div>';
+    refs.ftable.innerHTML = '<div class="sgc-empty is-tight"><span>Waiting for the capture.</span></div>';
+    refs.spark.innerHTML = '';
+    refs.sparkcap.textContent = 'MB/s across the VLAN';
+    refs.pkts.innerHTML = '<div class="sgc-empty is-tight"><span>Waiting for the capture.</span></div>';
+    refs.deltas.innerHTML = '';
+    refs.chain.innerHTML = '';
+    refs.evidence.innerHTML = '';
+    refs.hosts.innerHTML = '';
+    refs.rcname.textContent = '—';
+    refs.rcmeta.textContent = '';
+    refs.rcscore.textContent = '';
+    refs.dec.classList.add('is-hidden');
+    refs.dec.classList.remove('is-done');
+    refs.decout.textContent = '';
+    refs.decApprove.disabled = false;
+    refs.decKeep.disabled = false;
+    tg.innerHTML = '<div class="sgc-empty"><b>No alerts yet</b><span>SmartGuard is watching the VLAN.</span></div>';
+    if (refs.metricVals.devices) refs.metricVals.devices.textContent = '0 / 12';
+    if (refs.metricVals.flows) refs.metricVals.flows.textContent = '0';
+    if (refs.metricVals.abnormal) refs.metricVals.abnormal.textContent = '0';
+    if (refs.metricVals.ttc) refs.metricVals.ttc.textContent = '—';
+    setState('WATCHING', 'is-idle');
+    refs.hudtitle.textContent = 'SITE VLAN';
+    refs.hudsub.textContent = '12 devices · SmartGuard watching';
+    refs.topohint.textContent = 'heartbeat every 30 s';
+    wrap.setAttribute('data-phase', 'inv');
+    inv.phase = 'incident';
+    ensureLoop();
+    invStep();
+  }
+
+  function decideInv(approve) {
+    if (inv.phase !== 'awaiting' || inv.decided) return;
+    inv.decided = approve ? 'approve' : 'keep';
+    refs.decApprove.disabled = true;
+    refs.decKeep.disabled = true;
+    refs.dec.classList.add('is-done');
+    wfDone(9);
+    ensureLoop();
+    if (approve) {
+      setState('CONTAINED', 'is-ok');
+      wf(10, 'run');
+      refs.decout.innerHTML =
+        'SSH to sg-edge: <b>iptables -I FORWARD -s 10.0.10.31 -j DROP</b> · rule active<br>' +
+        'burst continued: ' + INCIDENT.packetsAfterDrop + ' packets in ' + (INCIDENT.relayDelay / 1000).toFixed(1) + ' s after the drop, so the network action was not enough<br>' +
+        'ESP32 relay: WS-LAB circuit open · WS-LAB offline<br>' +
+        'SRV-01: SMB service restart queued, share check queued for writes after ' + hms(INCIDENT.burstStart);
+      sound('block');
+      invAt(900, () => {
+        wfDone(10);
+        wf(11, 'run');
+        setNode('lab', 'is-quarantined', false);
+        setNode('lab', 'is-down', true);
+        hitNode('lab');
+        flashEdge();
+        sound('down');
+        refs.hudsub.textContent = 'ESP32 relay cut WS-LAB · SRV-01 recovery queued';
+      });
+      invAt(1500, () => {
+        wfDone(11);
+        refs.topohint.textContent = 'contained · ESP32 relay used';
+        renderMetrics();
+      });
+    } else {
+      setState('CONTAINED', 'is-ok');
+      wf(10, 'skip');
+      wf(11, 'skip');
+      inv.wfDone = WORKFLOW.length;
+      refs.wfbar.style.width = '100%';
+      refs.decout.innerHTML =
+        'WS-LAB stays quarantined at the switch. No iptables change, no relay cut.<br>' +
+        'ESP32 relay stays armed. SRV-01 left down for a manual recovery.';
+      sound('deny');
+    }
+    refs.wfnow.textContent = approve ? 'run finished · relay used' : 'run finished · kept blocked';
+    renderMetrics();
+  }
+  refs.decApprove.addEventListener('click', () => decideInv(true));
+  refs.decKeep.addEventListener('click', () => decideInv(false));
+
+  /* ---- mode switching ---- */
+  function setMode(mode) {
+    if (mode === S.mode) return;
+    S.mode = mode;
+    wrap.setAttribute('data-mode', mode);
+    stage.setAttribute('data-mode', mode);
+    invView.hidden = mode !== 'investigate';
+    wfPanel.hidden = mode !== 'investigate';
+    drillView.hidden = mode !== 'drills';
+    invMetrics.hidden = mode !== 'investigate';
+    drillMetrics.hidden = mode !== 'drills';
+    refs.legendInv.hidden = mode !== 'investigate';
+    refs.legendDrill.hidden = mode !== 'drills';
+    wrap.querySelectorAll('.sgc-tab').forEach((t) => {
+      const on = t.getAttribute('data-tab') === mode;
+      t.classList.toggle('is-on', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (mode === 'drills') {
+      S.running = false;
+      cancelAnimationFrame(S.raf);
+      inv.q.length = 0;
+      Object.keys(NODES).forEach(clearNodeStates);
+      S.dots.forEach((d) => { if (d.el.parentNode) d.el.remove(); if (d.tr.parentNode) d.tr.remove(); releaseDot(d); });
+      S.dots = [];
+      resetAll();
+      refs.hudtitle.textContent = 'SITE NETWORK';
+      refs.hudsub.textContent = '12 devices · drills';
+    } else {
+      startInv();
+    }
+  }
+  wrap.querySelectorAll('.sgc-tab').forEach((t) => {
+    t.addEventListener('click', () => setMode(t.getAttribute('data-tab')));
+  });
   /* ---------- run control ---------- */
   function clearRun() {
     S.events = []; S.idx = 0; S.buf = []; S.actions = []; S.dots = [];
     S.run = { detect: null, respond: null, ruleId: null, source: null, blockedAt: null, phase: 'idle' };
+    typeQ.length = 0;
+    typing = false;
     gDots.innerHTML = '';
-    tg.innerHTML = '<div class="sgc-empty"><b>No alerts yet</b><span>The detector is armed. Start a scenario to see the message the admin would get.</span></div>';
+    edgeEls.forEach((e) => { e.live = 0; e.el.classList.remove('is-live', 'is-deny'); });
+    tg.innerHTML = tgEmpty;
     refs.fwList.innerHTML = '';
     const fwe = el('li', 'sgc-fwempty', 'No rules written.');
     refs.fwList.appendChild(fwe);
@@ -941,16 +2459,18 @@ export function mountConsole(root, options) {
     S.logRows = 0;
     refs.logcount.textContent = '0 events';
     [0, 1, 2, 3].forEach((i) => setStep(i, null));
+    setProgress(0);
     Object.keys(ruleEls).forEach((id) => {
       ruleEls[id].card.classList.remove('is-fired');
       ruleEls[id].state.textContent = 'ARMED';
       ruleEls[id].bar.style.width = '0%';
       ruleEls[id].val.textContent = '0';
     });
-    Object.keys(NODES).forEach((id) => {
-      ['is-target', 'is-attacker', 'is-compromised', 'is-blocked'].forEach((c) => setNode(id, c, false));
-    });
+    Object.keys(NODES).forEach(clearNodeStates);
+    Object.keys(scnEls).forEach((id) => scnEls[id].classList.remove('is-live'));
     refs.topohint.textContent = 'idle';
+    refs.hudtitle.textContent = 'SITE NETWORK';
+    refs.hudsub.textContent = '7 nodes · 6 links · idle';
     nodeEls.internet.sub.textContent = NODES.internet.sub;
   }
 
@@ -967,6 +2487,9 @@ export function mountConsole(root, options) {
     wrap.setAttribute('data-phase', 'attack');
     setState('ATTACK RUNNING', 'is-danger');
     refs.topohint.textContent = s.name.toLowerCase() + ' in progress';
+    refs.hudtitle.textContent = s.name.toUpperCase();
+    refs.hudsub.textContent = s.rule + ' · from ' + s.src;
+    if (scnEls[s.id]) scnEls[s.id].classList.add('is-live');
     if (s.id !== 'lateral') {
       setNode('internet', 'is-attacker', true);
       nodeEls.internet.sub.textContent = s.src;
@@ -1012,11 +2535,13 @@ export function mountConsole(root, options) {
 
   function tick() {
     drain(S.now);
+    if (S.mode === 'investigate') invTick();
     if (S.dirty) { renderMetrics(); S.dirty = false; }
     stepDots();
     refs.clock.textContent = clock(S.now);
-    if (S.idx >= S.events.length && S.actions.length === 0 && S.dots.length === 0) {
-      if (S.run.phase === 'attack' || S.run.phase === 'detected' || S.run.phase === 'blocked') return;
+    if (S.mode === 'investigate') {
+      if (inv.phase === 'awaiting' && inv.q.length === 0 && S.dots.length === 0 && inv.decided) S.running = false;
+    } else if (S.idx >= S.events.length && S.actions.length === 0 && S.dots.length === 0) {
       S.running = false;
     }
   }
@@ -1042,9 +2567,119 @@ export function mountConsole(root, options) {
     drain(ms);
     S.now = ms;
     renderMetrics();
-    S.dots.forEach((d) => d.el.remove());
+    S.dots.forEach((d) => { if (d.el.parentNode) d.el.remove(); if (d.tr.parentNode) d.tr.remove(); releaseDot(d); });
     S.dots = [];
     refs.clock.textContent = clock(S.now);
+  }
+
+  /* ============================ opening sequence ============================ */
+  const intro = el('div', 'sgc-intro');
+  const LOOP_STAGES = [
+    ['OFFLINE', 'a device goes dark'],
+    ['SWEEP', 'tshark reads the VLAN'],
+    ['FLOWS', 'who talks to whom'],
+    ['FORENSICS', 'its last packets'],
+    ['DECIDE', 'a human approves']
+  ];
+  (function buildIntro() {
+    const inner = el('div', 'sgc-intro-inner');
+    inner.appendChild(el('span', 'sgc-ikicker', 'Capstone project · SmartGuard'));
+    const h = el('h2', 'sgc-ititle', 'SmartGuard Threat Console');
+    const sub = el('span', '', 'SWEEP · FLOWS · FORENSICS · ROOT CAUSE · DECIDE');
+    h.appendChild(sub);
+    inner.appendChild(h);
+    const loop = mk('svg', { class: 'sgc-loop', viewBox: '0 0 560 92', 'aria-hidden': 'true' });
+    const lp = mk('path', { class: 'sgc-loop-line', d: 'M 30 40 H 530' });
+    const ldraw = mk('path', { class: 'sgc-loop-draw', d: 'M 30 40 H 530' });
+    loop.appendChild(lp);
+    loop.appendChild(ldraw);
+    LOOP_STAGES.forEach((st, i) => {
+      const x = 30 + i * 125;
+      const c = mk('circle', { class: 'sgc-loop-node', cx: x, cy: 40, r: 7 });
+      c.setAttribute('style', 'transform-box:fill-box;transform-origin:center;animation-delay:' + (760 + i * 200) + 'ms');
+      loop.appendChild(c);
+      const t = mk('text', { class: 'sgc-loop-label', x: x, y: 72 });
+      t.textContent = st[0];
+      t.setAttribute('style', 'animation-delay:' + (860 + i * 200) + 'ms');
+      loop.appendChild(t);
+    });
+    inner.appendChild(loop);
+    const bar = el('div', 'sgc-ibar');
+    bar.innerHTML = '<i></i>';
+    inner.appendChild(bar);
+    inner.appendChild(el('span', 'sgc-iskip', 'click anywhere to skip'));
+    intro.appendChild(inner);
+    document.body.appendChild(intro);
+  })();
+
+  let introTimer = 0;
+  let introLive = false;
+  let introDone = null;
+  function dismissIntro() {
+    if (!introLive) return;
+    introLive = false;
+    clearTimeout(introTimer);
+    intro.classList.add('is-out');
+    setTimeout(() => { if (!introLive) intro.style.display = 'none'; }, 460);
+    if (typeof introDone === 'function') { const f = introDone; introDone = null; f(); }
+    document.removeEventListener('click', onIntroClick, true);
+    document.removeEventListener('keydown', onIntroClick, true);
+    document.removeEventListener('touchstart', onIntroClick, true);
+  }
+  function onIntroClick(e) {
+    if (e && e.type === 'click' && e.target && intro.contains(e.target)) { /* let the overlay handle it */ }
+    e.stopPropagation();
+    if (e.type === 'keydown' && (e.key === 'Tab' || e.key === 'Shift')) return;
+    dismissIntro();
+  }
+  function playIntro(force) {
+    if (REDUCED && !force) { intro.style.display = 'none'; return; }
+    intro.style.display = '';
+    intro.classList.remove('is-out');
+    intro.classList.toggle('is-static', REDUCED && !!force);
+    introLive = true;
+    if (!REDUCED) {
+      const nodes = intro.querySelectorAll('.sgc-loop-node, .sgc-loop-label, .sgc-ikicker, .sgc-ititle, .sgc-ibar i, .sgc-iskip');
+      nodes.forEach((n) => { n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; });
+    }
+    document.addEventListener('click', onIntroClick, true);
+    document.addEventListener('keydown', onIntroClick, true);
+    document.addEventListener('touchstart', onIntroClick, true);
+    clearTimeout(introTimer);
+    introTimer = setTimeout(dismissIntro, REDUCED ? 1200 : 2500);
+  }
+
+  /* ---------- pointer parallax ---------- */
+  const fine = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : null;
+  let rafPar = 0;
+  function onPointer(e) {
+    if (REDUCED || (fine && !fine.matches)) return;
+    if (rafPar) return;
+    rafPar = requestAnimationFrame(() => {
+      rafPar = 0;
+      const r = stage.getBoundingClientRect();
+      if (!r.width) return;
+      const px = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2));
+      const py = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - 0.5) * 2));
+      stage.style.setProperty('--px', px.toFixed(3));
+      stage.style.setProperty('--py', py.toFixed(3));
+    });
+  }
+  stage.addEventListener('pointermove', onPointer);
+  stage.addEventListener('pointerleave', () => {
+    stage.style.setProperty('--px', '0');
+    stage.style.setProperty('--py', '0');
+  });
+
+  /* ---------- layout sync ---------- */
+  let mode = 'desktop';
+  function syncLayout() {
+    const w = root.clientWidth || 0;
+    const next = w && w < 620 ? 'mobile' : 'desktop';
+    if (next === mode) return;
+    mode = next;
+    layout(mode);
+    stage.classList.toggle('is-mobile', mode === 'mobile');
   }
 
   const handle = {
@@ -1053,24 +2688,52 @@ export function mountConsole(root, options) {
     fastForward,
     approve: () => decide(true),
     deny: () => decide(false),
+    replayIntro: () => playIntro(true),
+    startInv: () => startInv(),
+    decideInv: (yes) => decideInv(!!yes),
+    setMode: (m) => setMode(m),
+    skipIntro: dismissIntro,
     get phase() { return S.run.phase; },
+    debug() {
+      return {
+        phase: S.run.phase,
+        detect: S.run.detect,
+        respond: S.run.respond,
+        ruleId: S.run.ruleId,
+        source: S.run.source,
+        inspected: S.session.inspected,
+        dropped: S.session.dropped,
+        blocked: S.session.blocked.slice(),
+        logRows: S.logRows,
+        fw: Array.from(termLines.querySelectorAll('.sgc-fwrule code')).map((c) => c.textContent),
+        dots: S.dots.length,
+        state: refs.state.textContent,
+        progress: wrap.getAttribute('data-progress'),
+        nodes: Object.keys(nodeEls).filter((id) => nodeEls[id].g.className.baseVal.indexOf('is-') !== -1),
+        mode: S.mode,
+        inv: inv.phase,
+        invDecided: inv.decided,
+        wfDone: inv.wfDone,
+        probed: inv.probed,
+        wfRun: wfEls.filter((n) => n.classList.contains('is-run')).length,
+        rows: { devices: refs.dgrid.querySelectorAll('.sgc-drow').length, flows: refs.ftable.querySelectorAll('.sgc-frow').length, pkts: refs.pkts.querySelectorAll('.sgc-pkt').length }
+      };
+    },
     destroy() {
       S.running = false;
       cancelAnimationFrame(S.raf);
+      cancelAnimationFrame(rafPar);
       if (handle._ro) handle._ro.disconnect();
       window.removeEventListener('resize', syncLayout);
+      document.removeEventListener('click', onIntroClick, true);
+      document.removeEventListener('keydown', onIntroClick, true);
+      document.removeEventListener('touchstart', onIntroClick, true);
+      if (flash.parentNode) flash.remove();
+      if (intro.parentNode) intro.remove();
       root.innerHTML = '';
     }
   };
 
-  let mode = 'desktop';
-  function syncLayout() {
-    const w = root.clientWidth || 0;
-    const next = w && w < 520 ? 'mobile' : 'desktop';
-    if (next === mode) return;
-    mode = next;
-    layout(mode);
-  }
   if (typeof ResizeObserver !== 'undefined') {
     const ro = new ResizeObserver(syncLayout);
     ro.observe(root);
@@ -1079,23 +2742,36 @@ export function mountConsole(root, options) {
     window.addEventListener('resize', syncLayout);
   }
   syncLayout();
-
+  layout(mode);
   renderMetrics();
-  if (opts.autorun) {
-    startScenario(opts.autorun.scenario);
-    fastForward(opts.autorun.ms || 8000);
-    if (opts.autorun.approve === 'yes') decide(true);
-    if (opts.autorun.approve === 'no') decide(false);
+
+  const params = new URLSearchParams(location.search);
+  const autorunScenario = params.get('scenario');
+  const introParam = params.get('intro');
+  const modeParam = params.get('mode');
+
+  if (modeParam === 'drills') setMode('drills');
+  if (autorunScenario) {
+    setMode('drills');
+    startScenario(autorunScenario);
+    fastForward(Number(params.get('ms') || 8000));
+    if (params.get('approve') === 'yes') decide(true);
+    if (params.get('approve') === 'no') decide(false);
     S.running = false;
     cancelAnimationFrame(S.raf);
+  }
+  const startAfterIntro = () => { if (S.mode === 'investigate') startInv(); };
+  if (introParam === '0' || autorunScenario || REDUCED) {
+    intro.style.display = 'none';
+    startAfterIntro();
+  } else {
+    introDone = startAfterIntro;
+    playIntro(false);
   }
   return handle;
 }
 
-const params = new URLSearchParams(location.search);
-const scenario = params.get('scenario');
-const autorun = scenario ? { scenario, ms: Number(params.get('ms') || 8000), approve: params.get('approve') || '' } : null;
-window.sgConsole = mountConsole(document.getElementById('console'), { autorun });
+window.sgConsole = mountConsole(document.getElementById('console'), {});
 </script>
 </body>
 </html>
